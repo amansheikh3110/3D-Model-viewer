@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Model Viewer - Interactive Rifle</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="loading-screen">
+        <div class="loader">
+            <div class="spinner"></div>
+            <p>Loading 3D Model...</p>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div id="controls-panel">
+        <div class="control-section">
+            <h3>Settings</h3>
+            <div class="control-item">
+                <label>
+                    <input type="checkbox" id="autoRotate" checked>
+                    Auto Rotate
+                </label>
+            </div>
+            <div class="control-item">
+                <label>
+                    <input type="range" id="rotationSpeed" min="0.1" max="2" step="0.1" value="1">
+                    <span>Rotation Speed: <span id="speedValue">1.0</span></span>
+                </label>
+            </div>
+        </div>
+        <div class="control-section">
+            <div class="view-modes-header" id="viewModesHeader">
+                <h3>View Modes</h3>
+                <span class="toggle-icon">▼</span>
+            </div>
+            <div class="view-modes-list" id="viewModesList">
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="normal" checked>
+                        <span>Normal View</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="wireframe">
+                        <span>Wireframe</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="texture01">
+                        <span>Texture Set 01</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="texture02">
+                        <span>Texture Set 02</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="baseColor">
+                        <span>Base Color Only</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="normalMap">
+                        <span>Normal Map</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="roughness">
+                        <span>Roughness Map</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="metallic">
+                        <span>Metallic Map</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="emissive">
+                        <span>Emissive Map</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="ao">
+                        <span>AO Map</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="flat">
+                        <span>Flat Shading</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+        <button id="resetView" class="reset-btn">Reset View</button>
+    </div>
+
+    <div id="info-panel">
+        <h2>3D Model Viewer</h2>
+        <p>Interactive 3D Model Experience</p>
+    </div>
+
+    <!-- GSAP for animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    
+    <!-- Three.js and OrbitControls from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <script src="main.js"></script>
+</body>
+</html>
