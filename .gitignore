@@ -1,0 +1,73 @@
+# ============================================
+# 3D Model Files (Large Files)
+# ============================================
+*.fbx
+*.obj
+*.blend
+*.glb
+*.gltf
+*.dae
+*.3ds
+*.max
+*.ma
+*.mb
+
+# ============================================
+# Texture and Image Files (Large Files)
+# ============================================
+*.tga
+*.tiff
+*.tif
+*.exr
+*.hdr
+# Keep small images like icons if needed, but ignore large textures
+# Uncomment below if you want to ignore ALL images:
+# *.jpg
+# *.jpeg
+# *.png
+
+# ============================================
+# Audio and Video Files (Large Files)
+# ============================================
+*.mp3
+*.wav
+*.ogg
+*.flac
+*.aac
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+
+# ============================================
+# Archive Files (Large Files)
+# ============================================
+*.zip
+*.rar
+*.7z
+*.tar
+*.gz
+*.bz2
+
+# ============================================
+# Binary and Data Files
+# ============================================
+*.bin
+*.dat
+
+# ============================================
+# Model Asset Folders (Large Folders)
+# ============================================
+backgrounds/
+bg_music/
+clips/
+Mecha/
+Warriors/
+Weapons/
+
+# ============================================
+# Keep Code Files (These will be tracked)
+# ============================================
+# All .js, .html, .css, .md files will be tracked
+# All folders like js/, view/ will be tracked

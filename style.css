@@ -7,7 +7,7 @@
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     overflow: hidden;
-    background: #000000;
+    background: #f8f5f5;
     color: #ffffff;
 }
 
@@ -67,13 +67,103 @@ body {
     background: #000000;
     backdrop-filter: blur(10px);
     border-radius: 12px;
-    padding: 20px;
+    padding: 0;
     min-width: 280px;
     box-shadow: 0 8px 32px rgba(255, 255, 255, 0.2);
     border: 2px solid #ffffff;
     z-index: 100;
     max-height: 90vh;
+    overflow: hidden;
+    transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+#controls-panel.collapsed {
+    min-width: auto;
+    width: auto;
+    padding: 0;
+}
+
+.settings-toggle-btn {
+    width: 100%;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+    border: none;
+    border-bottom: 2px solid #ffffff;
+    padding: 16px 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    position: relative;
+    overflow: hidden;
+}
+
+.settings-toggle-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: left 0.5s ease;
+}
+
+.settings-toggle-btn:hover::before {
+    left: 100%;
+}
+
+.settings-toggle-btn:hover {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(255, 255, 255, 0.3);
+}
+
+.settings-toggle-btn:active {
+    transform: translateY(0);
+}
+
+.toggle-icon {
+    font-size: 20px;
+    transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    display: inline-block;
+}
+
+#controls-panel.collapsed .toggle-icon {
+    transform: rotate(180deg);
+}
+
+.toggle-text {
+    transition: opacity 0.3s ease;
+}
+
+#controls-panel.collapsed .toggle-text {
+    opacity: 0;
+    width: 0;
+    overflow: hidden;
+}
+
+.settings-content {
+    padding: 20px;
+    max-height: calc(90vh - 60px);
     overflow-y: auto;
+    transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    opacity: 1;
+    transform: translateY(0);
+}
+
+#controls-panel.collapsed .settings-content {
+    max-height: 0;
+    padding: 0 20px;
+    opacity: 0;
+    transform: translateY(-10px);
+    overflow: hidden;
+    pointer-events: none;
 }
 
 .control-section {
@@ -399,6 +489,213 @@ body {
     font-weight: 300;
 }
 
+/* Navigation buttons */
+.nav-btn {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 60px;
+    height: 60px;
+    background: #000000;
+    border: 2px solid #ffffff;
+    color: #ffffff;
+    font-size: 24px;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 100;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    user-select: none;
+}
+
+.nav-btn-left {
+    left: 30px;
+}
+
+.nav-btn-right {
+    right: 30px;
+}
+
+.nav-btn:hover {
+    background: #ffffff;
+    color: #000000;
+    transform: translateY(-50%) scale(1.1);
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+}
+
+.nav-btn:active {
+    transform: translateY(-50%) scale(0.95);
+}
+
+.nav-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+/* Music control button */
+.music-control-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.7);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: all 0.3s ease;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+}
+
+.music-control-btn:hover {
+    background: rgba(0, 0, 0, 0.9);
+    border-color: rgba(255, 255, 255, 0.6);
+    transform: scale(1.1);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+.music-control-btn:active {
+    transform: scale(0.95);
+}
+
+.music-control-btn #musicIcon {
+    display: inline-block;
+    transition: transform 0.2s ease;
+}
+
+.music-control-btn:hover #musicIcon {
+    transform: scale(1.2);
+}
+
+/* Model info */
+#model-info {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000000;
+    border: 2px solid #ffffff;
+    border-radius: 12px;
+    padding: 15px 25px;
+    z-index: 100;
+    text-align: center;
+    box-shadow: 0 8px 32px rgba(255, 255, 255, 0.2);
+}
+
+/* GPU Toggle Button (bottom left) */
+.gpu-toggle-btn {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.7);
+    border: 2px solid rgba(74, 158, 255, 0.5);
+    color: #4a9eff;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: all 0.3s ease;
+    backdrop-filter: blur(10px);
+}
+
+.gpu-toggle-btn:hover {
+    background: rgba(0, 0, 0, 0.9);
+    border-color: rgba(74, 158, 255, 0.8);
+    transform: scale(1.1);
+    box-shadow: 0 6px 20px rgba(74, 158, 255, 0.4);
+}
+
+.gpu-toggle-btn:active {
+    transform: scale(0.95);
+}
+
+.gpu-toggle-btn #gpuIcon {
+    display: inline-block;
+    transition: transform 0.2s ease;
+}
+
+.gpu-toggle-btn:hover #gpuIcon {
+    transform: scale(1.2);
+}
+
+/* GPU Info Display (bottom left) */
+#gpu-info {
+    position: fixed;
+    bottom: 80px;
+    left: 20px;
+    background: rgba(0, 0, 0, 0.85);
+    border: 2px solid #4a9eff;
+    border-radius: 10px;
+    padding: 12px 18px;
+    z-index: 100;
+    min-width: 250px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 20px rgba(74, 158, 255, 0.3);
+    font-size: 12px;
+    line-height: 1.6;
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+#gpu-info:not(.hidden) {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+
+#gpu-info.hidden {
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+}
+
+#gpu-info .gpu-name {
+    color: #4a9eff;
+    font-weight: 600;
+    margin-bottom: 4px;
+    font-size: 13px;
+}
+
+#gpu-info .gpu-status {
+    color: #aaaaaa;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#model-counter {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: #ffffff;
+    margin-bottom: 8px;
+}
+
+#model-name {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #ffffff;
+    text-transform: uppercase;
+}
+
 #hotspots-panel {
     position: fixed;
     bottom: 20px;
@@ -449,6 +746,55 @@ body {
     letter-spacing: 0.5px;
     position: relative;
     overflow: hidden;
+}
+
+/* Settings panel animations */
+@keyframes expandSettings {
+    0% {
+        transform: scale(0.95);
+        opacity: 0.8;
+    }
+    50% {
+        transform: scale(1.02);
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes collapseSettings {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(0.98);
+    }
+    100% {
+        transform: scale(0.95);
+        opacity: 0.8;
+    }
+}
+
+/* Smooth scrollbar for settings content */
+.settings-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+.settings-content::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+}
+
+.settings-content::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 10px;
+    transition: background 0.3s ease;
+}
+
+.settings-content::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.5);
 }
 
 .hotspot-btn::before {
@@ -543,4 +889,32 @@ body {
         padding: 8px 14px;
         font-size: 12px;
     }
+}
+
+/* Intro video overlay */
+/* VIDEO CODE - COMMENTED OUT (can be re-enabled later) */
+/* .intro-video-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: #000000;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.intro-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.intro-video-overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease-out;
 }
