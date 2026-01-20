@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Model Viewer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="loading-screen">
+        <div class="loader">
+            <div class="spinner"></div>
+            <p>Loading 3D Model...</p>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+    
+    <!-- VIDEO CODE - COMMENTED OUT (can be re-enabled later) -->
+    <!-- Intro video overlay (fullscreen) -->
+    <!-- <div id="intro-video-overlay" class="intro-video-overlay" style="display: none;">
+        <video id="intro-video" class="intro-video" muted>
+            <source src="" type="video/mp4">
+            Your browser does not support the video tag.
+        </video>
+    </div> -->
+
+    <!-- Navigation buttons -->
+    <button id="prevBtn" class="nav-btn nav-btn-left">←</button>
+    <button id="nextBtn" class="nav-btn nav-btn-right">→</button>
+    
+    <!-- Music control button (bottom right) -->
+    <button id="musicControlBtn" class="music-control-btn" style="display: none;" aria-label="Toggle Music">
+        <span id="musicIcon">⏸</span>
+    </button>
+
+    <!-- GPU info toggle button (bottom left) -->
+    <button id="gpuToggleBtn" class="gpu-toggle-btn" aria-label="Toggle GPU Info">
+        <span id="gpuIcon">🎮</span>
+    </button>
+
+    <!-- Model info -->
+    <div id="model-info">
+        <div id="model-counter">
+            <span id="current-model">1</span> / <span id="total-models">1</span>
+        </div>
+        <div id="model-name">Model Name</div>
+    </div>
+
+    <!-- GPU Info Display (bottom left, hidden by default) -->
+    <div id="gpu-info" class="gpu-info hidden">
+        <div class="gpu-name">Detecting GPU...</div>
+        <div class="gpu-status">Loading...</div>
+    </div>
+
+    <div id="controls-panel">
+        <button id="settings-toggle" class="settings-toggle-btn" aria-label="Toggle Settings">
+            <span class="toggle-icon">⚙</span>
+            <span class="toggle-text">Settings</span>
+        </button>
+        <div id="settings-content" class="settings-content">
+        <div class="control-section">
+            <h3>Settings</h3>
+            <div class="control-item">
+                <label>
+                    <input type="checkbox" id="autoRotate" checked>
+                    Auto Rotate
+                </label>
+            </div>
+            <div class="control-item">
+                <label>
+                    <input type="range" id="rotationSpeed" min="0.1" max="2" step="0.1" value="1">
+                    <span>Rotation Speed: <span id="speedValue">1.0</span></span>
+                </label>
+            </div>
+            <div class="control-item">
+                <label style="display: flex; flex-direction: column; gap: 8px;">
+                    <span>Zoom Type:</span>
+                    <div style="display: flex; flex-direction: column; gap: 5px; margin-left: 10px;">
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="radio" name="zoomType" value="cursor" checked>
+                            <span>Zoom to Cursor</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="radio" name="zoomType" value="center">
+                            <span>Zoom to Center</span>
+                        </label>
+                    </div>
+                </label>
+            </div>
+        </div>
+        <div class="control-section">
+            <div class="view-modes-header" id="viewModesHeader">
+                <h3>View Modes</h3>
+                <span class="toggle-icon">▼</span>
+            </div>
+            <div class="view-modes-list" id="viewModesList">
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="texture01">
+                        <span>Texture Set 01</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="wireframe">
+                        <span>Wireframe</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="normal" checked>
+                        <span>Default View</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="texture02">
+                        <span>Texture Set 02</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="baseColor">
+                        <span>Base Color Only</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="normalMap">
+                        <span>Normal Map</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="roughness">
+                        <span>Roughness Map</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="metallic">
+                        <span>Metallic Map</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="emissive">
+                        <span>Emissive Map</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="ao">
+                        <span>AO Map</span>
+                    </label>
+                </div>
+                <div class="control-item">
+                    <label>
+                        <input type="radio" name="viewMode" value="flat">
+                        <span>Flat Shading</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+        <button id="resetView" class="reset-btn">Reset View</button>
+        <button id="backBtn" class="reset-btn" style="margin-top: 10px;">← Back to Menu</button>
+        </div>
+    </div>
+
+    <div id="info-panel">
+        <h2>3D Model Viewer</h2>
+        <p>Interactive 3D Model Experience</p>
+    </div>
+
+    <!-- GSAP for animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    
+    <!-- Three.js r140 with better loader support -->
+    <script src="https://unpkg.com/three@0.140.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.140.0/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://unpkg.com/three@0.140.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://unpkg.com/three@0.140.0/examples/js/libs/fflate.min.js"></script>
+    <script src="https://unpkg.com/three@0.140.0/examples/js/loaders/FBXLoader.js"></script>
+    <script src="https://unpkg.com/three@0.140.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://unpkg.com/three@0.140.0/examples/js/utils/PMREMGenerator.js"></script>
+    
+    <!-- Modular code organization -->
+    <!-- Individual model configurations (loaded first) -->
+    <!-- Warriors -->
+    <script src="view/warrior/cybernet-warrior/config.js"></script>
+    <script src="view/warrior/fallen-angel-demon-knight/config.js"></script>
+    <script src="view/warrior/cyber-samurai/config.js"></script>
+    <script src="view/warrior/dark-knight-spiked-black-armored-warrior/config.js"></script>
+    <!-- Weapons -->
+    <script src="view/weapon/another-sword/config.js"></script>
+    <script src="view/weapon/sword/config.js"></script>
+    <!-- Mecha -->
+    <script src="view/mecha/behemoth/config.js"></script>
+    <script src="view/mecha/robot/config.js"></script>
+    
+    <!-- Aggregate all model configs -->
+    <script src="js/models/configs.js"></script>
+    
+    <!-- Core functionality -->
+    <script src="js/core/scene.js"></script>
+    <script src="js/core/lighting.js"></script>
+    
+    <!-- Main application (loads last, uses modules above) -->
+    <script src="model-viewer.js"></script>
+</body>
+</html>

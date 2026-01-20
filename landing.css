@@ -1,0 +1,216 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #000000;
+    color: #ffffff;
+    overflow: hidden;
+    height: 100vh;
+}
+
+.landing-container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    position: relative;
+}
+
+.column {
+    flex: 1;
+    position: relative;
+    border-right: 1px solid #ffffff;
+    cursor: pointer;
+    overflow: hidden;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    background: #000000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 1000px;
+}
+
+.column:last-child {
+    border-right: none;
+}
+
+.column-content {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.column-title {
+    font-size: 72px;
+    font-weight: 900;
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    color: #ffffff;
+    text-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+    transition: all 0.4s ease;
+}
+
+.column-subtitle {
+    font-size: 18px;
+    font-weight: 300;
+    letter-spacing: 4px;
+    color: #ffffff;
+    opacity: 0.7;
+    margin-bottom: 30px;
+    transition: all 0.4s ease;
+}
+
+.click-indicator {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: #ffffff;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.4s ease;
+}
+
+.weapon-column.active .click-indicator,
+.warrior-column:hover .click-indicator,
+.mecha-column:hover .click-indicator {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.column-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 100%);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    z-index: 1;
+}
+
+/* Hover Effects */
+.column:hover {
+    transform: translateZ(20px) scale(1.02);
+    border-right: 2px solid #ffffff;
+    box-shadow: 
+        inset 0 0 50px rgba(255, 255, 255, 0.1),
+        0 0 100px rgba(255, 255, 255, 0.2);
+}
+
+.column:hover .column-content {
+    transform: translateZ(30px) scale(1.05);
+}
+
+.column:hover .column-title {
+    text-shadow: 0 0 40px rgba(255, 255, 255, 0.8);
+    transform: translateY(-5px);
+}
+
+.column:hover .column-subtitle {
+    opacity: 1;
+    transform: translateY(-3px);
+}
+
+.column:hover .column-overlay {
+    opacity: 1;
+}
+
+/* Active/Clickable Column */
+.weapon-column {
+    border-right: 2px solid #ffffff;
+    border-left: 2px solid #ffffff;
+}
+
+.weapon-column:hover {
+    transform: translateZ(30px) scale(1.03);
+    box-shadow: 
+        inset 0 0 80px rgba(255, 255, 255, 0.15),
+        0 0 150px rgba(255, 255, 255, 0.3);
+}
+
+.weapon-column:hover .column-title {
+    text-shadow: 0 0 60px rgba(255, 255, 255, 1);
+    transform: translateY(-8px) scale(1.1);
+}
+
+.weapon-column:hover .click-indicator {
+    opacity: 1;
+    transform: translateY(0) translateX(5px);
+    animation: pulse-arrow 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-arrow {
+    0%, 100% {
+        opacity: 1;
+        transform: translateY(0) translateX(5px);
+    }
+    50% {
+        opacity: 0.6;
+        transform: translateY(0) translateX(10px);
+    }
+}
+
+/* Click Animation */
+.column:active {
+    transform: translateZ(10px) scale(0.98);
+}
+
+.weapon-column:active {
+    transform: translateZ(25px) scale(1.01);
+}
+
+/* All columns are clickable now */
+.warrior-column,
+.mecha-column {
+    cursor: pointer;
+    opacity: 1;
+}
+
+.warrior-column:hover,
+.mecha-column:hover {
+    opacity: 1;
+    transform: translateZ(20px) scale(1.02);
+    border-right: 2px solid #ffffff;
+    box-shadow: 
+        inset 0 0 50px rgba(255, 255, 255, 0.1),
+        0 0 100px rgba(255, 255, 255, 0.2);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .landing-container {
+        flex-direction: column;
+    }
+    
+    .column {
+        border-right: none;
+        border-bottom: 1px solid #ffffff;
+        flex: 1;
+    }
+    
+    .column:last-child {
+        border-bottom: none;
+    }
+    
+    .weapon-column {
+        border-left: none;
+        border-top: 2px solid #ffffff;
+        border-bottom: 2px solid #ffffff;
+    }
+    
+    .column-title {
+        font-size: 48px;
+        letter-spacing: 4px;
+    }
+    
+    .column-subtitle {
+        font-size: 14px;
+        letter-spacing: 2px;
+    }
+}
