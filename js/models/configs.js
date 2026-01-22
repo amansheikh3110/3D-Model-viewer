@@ -28,6 +28,29 @@
                 modelConfigs.warriors.push(window.ModelViewer.Models.DarkKnightSpikedBlackArmoredWarrior);
                 console.log('✓ Loaded Dark Knight Spiked Black Armored Warrior config');
             }
+            if (window.ModelViewer.Models.IAmTheStormTheLightningTransformed) {
+                modelConfigs.warriors.push(window.ModelViewer.Models.IAmTheStormTheLightningTransformed);
+                console.log('✓ Loaded I Am The Storm The Lightning Transformed config');
+            }
+            // DRAGON WARRIOR MODEL - COMMENTED OUT
+            /*
+            // Dragon Warrior at position 5
+            modelConfigs.warriors.push({
+                name: 'Dragon Warrior',
+                path: 'Warriors/sci-fi_character_-_dragon_warrior_futuristic.glb',
+                type: 'glb',
+                textures: null,
+                background: null
+            });
+            console.log('✓ Loaded Dragon Warrior config');
+            */
+            // RAIDEN MODEL - COMMENTED OUT
+            /*
+            if (window.ModelViewer.Models.ArmStretching) {
+                modelConfigs.warriors.push(window.ModelViewer.Models.ArmStretching);
+                console.log('✓ Loaded Arm Stretching config');
+            }
+            */
             
             // Collect weapon models
             if (window.ModelViewer.Models.AnotherSword) {

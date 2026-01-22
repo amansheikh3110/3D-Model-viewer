@@ -78,14 +78,37 @@
                     <span>Zoom Type:</span>
                     <div style="display: flex; flex-direction: column; gap: 5px; margin-left: 10px;">
                         <label style="display: flex; align-items: center; gap: 5px;">
-                            <input type="radio" name="zoomType" value="cursor" checked>
+                            <input type="radio" name="zoomType" value="center" checked>
+                            <span>Zoom to Center (Default)</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="radio" name="zoomType" value="cursor">
                             <span>Zoom to Cursor</span>
                         </label>
                         <label style="display: flex; align-items: center; gap: 5px;">
-                            <input type="radio" name="zoomType" value="center">
-                            <span>Zoom to Center</span>
+                            <input type="radio" name="zoomType" value="smooth">
+                            <span>Smooth Zoom</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="radio" name="zoomType" value="dolly">
+                            <span>Dolly Zoom</span>
                         </label>
                     </div>
+                </label>
+            </div>
+        </div>
+        <div class="control-section" id="animation-section" style="display: none;">
+            <h3>Animation</h3>
+            <div class="control-item">
+                <label>
+                    <input type="checkbox" id="animationPlay" checked>
+                    Play Animation
+                </label>
+            </div>
+            <div class="control-item">
+                <label>
+                    <input type="range" id="animationSpeed" min="0" max="2" step="0.1" value="1">
+                    <span>Speed: <span id="animationSpeedValue">1.0</span>x</span>
                 </label>
             </div>
         </div>
@@ -163,6 +186,10 @@
                 </div>
             </div>
         </div>
+        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+            <button id="zoomInBtn" class="zoom-btn" title="Zoom In">+</button>
+            <button id="zoomOutBtn" class="zoom-btn" title="Zoom Out">−</button>
+        </div>
         <button id="resetView" class="reset-btn">Reset View</button>
         <button id="backBtn" class="reset-btn" style="margin-top: 10px;">← Back to Menu</button>
         </div>
@@ -192,6 +219,9 @@
     <script src="view/warrior/fallen-angel-demon-knight/config.js"></script>
     <script src="view/warrior/cyber-samurai/config.js"></script>
     <script src="view/warrior/dark-knight-spiked-black-armored-warrior/config.js"></script>
+    <script src="view/warrior/i-am-the-storm-the-lightning-transformed/config.js"></script>
+    <!-- RAIDEN MODEL - COMMENTED OUT -->
+    <!-- <script src="view/warrior/arm-stretching/config.js"></script> -->
     <!-- Weapons -->
     <script src="view/weapon/another-sword/config.js"></script>
     <script src="view/weapon/sword/config.js"></script>
