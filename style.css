@@ -282,6 +282,36 @@ body {
     transform: translateY(0);
 }
 
+/* Zoom Buttons */
+.zoom-btn {
+    flex: 1;
+    padding: 12px;
+    background: #ffffff;
+    color: #000000;
+    border: 2px solid #ffffff;
+    border-radius: 8px;
+    font-size: 24px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 50px;
+    height: 45px;
+}
+
+.zoom-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(255, 255, 255, 0.5);
+    background: #000000;
+    color: #ffffff;
+}
+
+.zoom-btn:active {
+    transform: translateY(0);
+}
+
 /* View Modes Collapsible */
 .view-modes-header {
     display: flex;

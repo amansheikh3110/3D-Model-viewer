@@ -12,6 +12,9 @@ let currentModelIndex = 0;
 let modelsList = [];
 let modelCategory = 'warriors'; // Default to warriors
 let backgroundMusic = null; // Background music audio element
+let animationMixer = null; // Animation mixer for animated models
+let animationActions = []; // Array of animation actions
+let clock = new THREE.Clock(); // Clock for animation timing
 // VIDEO CODE - COMMENTED OUT (can be re-enabled later)
 // let isPlayingIntroVideo = false; // Track if intro video is playing
 // let pendingModelConfig = null; // Store model config while video plays
@@ -43,6 +46,19 @@ const modelConfigsFallback = {
                 // VIDEO CODE - COMMENTED OUT (can be re-enabled later)
                 // introVideo: 'clips/Fireball_6___4k_res.mp4' // Intro video that plays when loading this model
             }
+            // RAIDEN MODEL - COMMENTED OUT
+            /*
+            {
+                name: 'Raiden',
+                path: 'Warriors/Arm Stretching.fbx', // Use animated model
+                type: 'fbx',
+                textures: null, // Will extract from mgr_raiden_full_textures
+                textureSource: 'Warriors/mgr_raiden_full_textures.glb', // Try GLB first (better quality)
+                textureSourceFallback: 'Warriors/mgr_raiden_full_textures.fbx', // Fallback if GLB fails
+                background: null,
+                hasAnimation: true // Flag to indicate this model has animations
+            }
+            */
     ],
     weapons: [
         {
@@ -144,8 +160,8 @@ function init() {
     
     // Create scene
     scene = new THREE.Scene();
-    // Default background (will be overridden by model-specific backgrounds)
-    scene.background = new THREE.Color(0x000000);
+    // Default background - off-white
+    scene.background = new THREE.Color(0xf5f5f5);
 
     // Create camera
     const container = document.getElementById('canvas-container');
@@ -155,23 +171,48 @@ function init() {
     camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
     camera.position.set(0, 0, 50);
 
-    // Create renderer with GPU preference
+    // Create renderer with MAXIMUM QUALITY settings
     renderer = new THREE.WebGLRenderer({ 
-        antialias: true,
-        powerPreference: "high-performance" // Request dedicated GPU
+        antialias: true, // Enable antialiasing
+        alpha: false, // No transparency needed
+        powerPreference: "high-performance", // Request dedicated GPU
+        precision: "highp", // High precision shaders
+        stencil: false, // Not needed
+        depth: true, // Enable depth buffer
+        logarithmicDepthBuffer: false // Standard depth buffer
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(window.devicePixelRatio);
-    // Enhanced renderer settings for maximum quality
+    
+    // Set pixel ratio for ABSOLUTE MAXIMUM quality (use full device pixel ratio for maximum detail)
+    const maxPixelRatio = Math.min(window.devicePixelRatio, 3.0); // Increased cap for maximum detail
+    renderer.setPixelRatio(maxPixelRatio);
+    console.log(`📐 Renderer pixel ratio set to: ${maxPixelRatio}x for ABSOLUTE MAXIMUM quality`);
+    
+    // ABSOLUTE MAXIMUM QUALITY renderer settings
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Soft shadows for realism
     renderer.shadowMap.autoUpdate = true;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.3; // Optimized exposure for PBR
-    renderer.antialias = true;
+    renderer.shadowMap.needsUpdate = true;
+    
+    // Color space and tone mapping for ABSOLUTE MAXIMUM detail visibility
+    renderer.outputColorSpace = THREE.SRGBColorSpace; // Proper color space
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; // Best tone mapping for detail
+    renderer.toneMappingExposure = 1.6; // Higher exposure for maximum texture detail visibility
+    
+    // Lighting settings
     renderer.useLegacyLights = false; // Use modern lighting
-    renderer.physicallyCorrectLights = true; // Physically based lighting
+    renderer.physicallyCorrectLights = true; // Physically based lighting for accuracy
+    
+    // Additional quality settings
+    renderer.sortObjects = true; // Proper object sorting
+    renderer.localClippingEnabled = false; // Not needed
+    
+    console.log('✅ Renderer configured for MAXIMUM quality');
+    console.log(`  - Antialiasing: ${renderer.antialias}`);
+    console.log(`  - Shadow Map: ${renderer.shadowMap.type}`);
+    console.log(`  - Tone Mapping: ${renderer.toneMapping}`);
+    console.log(`  - Pixel Ratio: ${maxPixelRatio}x`);
+    
     container.appendChild(renderer.domElement);
     
     // Detect and display GPU information
@@ -402,72 +443,106 @@ function setupLights() {
 }
 
 // Zoom mode state
-let zoomType = 'cursor'; // 'cursor' or 'center'
+let zoomType = 'center'; // 'center', 'cursor', 'smooth', or 'dolly' - Default: center
 let customZoomHandler = null;
 let customMouseMoveHandler = null;
+let smoothZoomAnimation = null; // For smooth zoom animation
 
 // Setup OrbitControls
 function setupControls() {
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
-    controls.minDistance = 5;
-    controls.maxDistance = 500;
+    controls.dampingFactor = 0.1; // Increased damping for smoother, less sensitive movement
+    
+    // REDUCE ROTATION SENSITIVITY - make rotation slower and more controlled
+    if (controls.rotateSpeed !== undefined) {
+        controls.rotateSpeed = 0.3; // Reduced from default 1.0 (much slower rotation)
+    }
+    
+    // REDUCE PAN SENSITIVITY - make panning slower
+    if (controls.panSpeed !== undefined) {
+        controls.panSpeed = 0.5; // Reduced from default 1.0 (slower panning)
+    }
+    
+    // REDUCE ZOOM SENSITIVITY - make zoom much slower and more controlled
+    if (controls.zoomSpeed !== undefined) {
+        controls.zoomSpeed = 1.5; // MUCH MORE POWERFUL zoom for deep zoom in capability
+    }
+    
+    controls.minDistance = 0.01; // Allow EXTREMELY close zoom (can zoom in very deep)
+    controls.maxDistance = 1000; // Allow far zoom out
     controls.enablePan = true;
     controls.autoRotate = autoRotate;
-    controls.autoRotateSpeed = 2.0 * rotationSpeed;
+    controls.autoRotateSpeed = 0.5 * rotationSpeed; // Reduced from 2.0 to 0.5 (slower auto-rotate)
     
     // Set initial zoom type
     setZoomType(zoomType);
 }
 
-// Set zoom type (cursor or center)
+// Set zoom type (center, cursor, smooth, or dolly)
 function setZoomType(type) {
     zoomType = type;
     
-    if (type === 'cursor') {
-        // Enable zoom to cursor
-        if (controls.zoomToCursor !== undefined) {
-            controls.zoomToCursor = true;
-            controls.enableZoom = true; // Re-enable zoom
-        } else {
-            // Fallback: Implement custom zoom-to-cursor
-            // Clean up old handlers if they exist
-            if (customZoomHandler || customMouseMoveHandler) {
-                const canvas = renderer.domElement;
-                if (customZoomHandler) {
-                    canvas.removeEventListener('wheel', customZoomHandler);
-                }
-                if (customMouseMoveHandler) {
-                    canvas.removeEventListener('mousemove', customMouseMoveHandler);
-                }
-            }
-            const handlers = implementZoomToCursor();
-            customZoomHandler = handlers.wheelHandler;
-            customMouseMoveHandler = handlers.mouseMoveHandler;
+    // Clean up any existing custom handlers
+    if (customZoomHandler || customMouseMoveHandler) {
+        const canvas = renderer.domElement;
+        if (customZoomHandler) {
+            canvas.removeEventListener('wheel', customZoomHandler);
+            customZoomHandler = null;
         }
-    } else {
-        // Enable center zoom (default OrbitControls behavior)
+        if (customMouseMoveHandler) {
+            canvas.removeEventListener('mousemove', customMouseMoveHandler);
+            customMouseMoveHandler = null;
+        }
+    }
+    
+    // Cancel any smooth zoom animation
+    if (smoothZoomAnimation) {
+        cancelAnimationFrame(smoothZoomAnimation);
+        smoothZoomAnimation = null;
+    }
+    
+    if (type === 'center') {
+        // Enable center zoom (default OrbitControls behavior) - DEFAULT
         if (controls.zoomToCursor !== undefined) {
             controls.zoomToCursor = false;
         }
         controls.enableZoom = true; // Enable default zoom
         
-        // Remove custom zoom handlers if they exist
-        if (customZoomHandler || customMouseMoveHandler) {
-            const canvas = renderer.domElement;
-            if (customZoomHandler) {
-                canvas.removeEventListener('wheel', customZoomHandler);
-                customZoomHandler = null;
-            }
-            if (customMouseMoveHandler) {
-                canvas.removeEventListener('mousemove', customMouseMoveHandler);
-                customMouseMoveHandler = null;
-            }
+        // REDUCE ZOOM SENSITIVITY for center zoom
+        if (controls.zoomSpeed !== undefined) {
+            controls.zoomSpeed = 1.5; // MUCH MORE POWERFUL zoom for deep zoom in capability
         }
+        
+        console.log('Zoom type set to: Center (Default)');
+        
+    } else if (type === 'cursor') {
+        // Enable zoom to cursor
+        if (controls.zoomToCursor !== undefined) {
+            controls.zoomToCursor = true;
+            controls.enableZoom = true;
+        } else {
+            // Fallback: Implement custom zoom-to-cursor
+            const handlers = implementZoomToCursor();
+            customZoomHandler = handlers.wheelHandler;
+            customMouseMoveHandler = handlers.mouseMoveHandler;
+        }
+        console.log('Zoom type set to: Cursor');
+        
+    } else if (type === 'smooth') {
+        // Smooth zoom - gradual zoom with easing
+        controls.enableZoom = false; // Disable default zoom
+        const handlers = implementSmoothZoom();
+        customZoomHandler = handlers.wheelHandler;
+        console.log('Zoom type set to: Smooth');
+        
+    } else if (type === 'dolly') {
+        // Dolly zoom - camera moves forward/backward
+        controls.enableZoom = false; // Disable default zoom
+        const handlers = implementDollyZoom();
+        customZoomHandler = handlers.wheelHandler;
+        console.log('Zoom type set to: Dolly');
     }
-    
-    console.log('Zoom type set to:', type);
 }
 
 // Custom zoom-to-cursor implementation for OrbitControls r140
@@ -498,8 +573,8 @@ function implementZoomToCursor() {
         // Get current distance from camera to target
         const distance = camera.position.distanceTo(controls.target);
         
-        // Calculate zoom factor (smooth zoom)
-        const zoomSpeed = 0.1;
+        // Calculate zoom factor (smooth zoom) - MUCH MORE POWERFUL
+        const zoomSpeed = 0.03; // MUCH MORE POWERFUL zoom for deep zoom in
         const zoomFactor = delta > 0 ? (1 + zoomSpeed) : (1 - zoomSpeed);
         const newDistance = distance * zoomFactor;
         
@@ -555,6 +630,103 @@ function implementZoomToCursor() {
     return {
         wheelHandler: wheelHandler,
         mouseMoveHandler: mouseMoveHandler
+    };
+}
+
+// Smooth zoom implementation - gradual zoom with easing
+function implementSmoothZoom() {
+    const canvas = renderer.domElement;
+    let targetDistance = camera.position.distanceTo(controls.target);
+    
+    const wheelHandler = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        
+        const delta = event.deltaY;
+        if (Math.abs(delta) < 0.1) return;
+        
+        const currentDistance = camera.position.distanceTo(controls.target);
+        const zoomSpeed = 0.03; // MUCH MORE POWERFUL zoom for deep zoom in
+        const zoomFactor = delta > 0 ? (1 + zoomSpeed) : (1 - zoomSpeed);
+        targetDistance = currentDistance * zoomFactor;
+        
+        // Clamp to min/max distance
+        targetDistance = Math.max(controls.minDistance, Math.min(controls.maxDistance, targetDistance));
+        
+        // Smooth animation to target distance
+        if (smoothZoomAnimation) {
+            cancelAnimationFrame(smoothZoomAnimation);
+        }
+        
+        const startDistance = currentDistance;
+        const startTime = performance.now();
+        const duration = 300; // 300ms smooth animation
+        
+        const animate = () => {
+            const elapsed = performance.now() - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            
+            // Easing function (ease-out)
+            const easeOut = 1 - Math.pow(1 - progress, 3);
+            
+            const currentDist = startDistance + (targetDistance - startDistance) * easeOut;
+            const direction = new THREE.Vector3().subVectors(controls.target, camera.position).normalize();
+            camera.position.copy(controls.target).addScaledVector(direction, -currentDist);
+            controls.update();
+            
+            if (progress < 1) {
+                smoothZoomAnimation = requestAnimationFrame(animate);
+            } else {
+                smoothZoomAnimation = null;
+            }
+        };
+        
+        smoothZoomAnimation = requestAnimationFrame(animate);
+    };
+    
+    canvas.addEventListener('wheel', wheelHandler, { passive: false });
+    
+    return {
+        wheelHandler: wheelHandler,
+        mouseMoveHandler: null
+    };
+}
+
+// Dolly zoom implementation - camera moves forward/backward
+function implementDollyZoom() {
+    const canvas = renderer.domElement;
+    
+    const wheelHandler = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        
+        const delta = event.deltaY;
+        if (Math.abs(delta) < 0.1) return;
+        
+        // Calculate direction from camera to target
+        const direction = new THREE.Vector3().subVectors(controls.target, camera.position).normalize();
+        
+        // Calculate zoom speed based on current distance - MUCH MORE POWERFUL
+        const currentDistance = camera.position.distanceTo(controls.target);
+        const zoomSpeed = currentDistance * 0.05; // MUCH MORE POWERFUL zoom for deep zoom in
+        const moveDistance = delta > 0 ? zoomSpeed : -zoomSpeed;
+        
+        // Move camera along the direction vector
+        const newPosition = camera.position.clone().addScaledVector(direction, moveDistance);
+        const newDistance = newPosition.distanceTo(controls.target);
+        
+        // Clamp to min/max distance
+        if (newDistance >= controls.minDistance && newDistance <= controls.maxDistance) {
+            camera.position.copy(newPosition);
+            controls.update();
+        }
+    };
+    
+    canvas.addEventListener('wheel', wheelHandler, { passive: false });
+    
+    return {
+        wheelHandler: wheelHandler,
+        mouseMoveHandler: null
     };
 }
 
@@ -840,8 +1012,8 @@ function loadModelDirectly(modelConfig, skipVideoCheck = false) {
     originalMaterials.clear();
     originalMaterialsBeforeEnhancement.clear();
     
-    // Reset background to default (will be overridden if model has custom background)
-    scene.background = new THREE.Color(0x000000);
+    // Reset background to default off-white (will be overridden if model has custom background)
+    scene.background = new THREE.Color(0xf5f5f5);
     
     // Load custom background if specified for this model
     if (modelConfig.background) {
@@ -858,8 +1030,8 @@ function loadModelDirectly(modelConfig, skipVideoCheck = false) {
             undefined,
             (error) => {
                 console.warn('Failed to load background for', modelConfig.name, error);
-                // Keep default black background on error
-                scene.background = new THREE.Color(0x000000);
+                // Keep default off-white background on error
+                scene.background = new THREE.Color(0xf5f5f5);
             }
         );
     }
@@ -1043,6 +1215,79 @@ function loadFBXModel(modelConfig) {
     
     const fbxLoader = new THREE.FBXLoader();
     
+    // If textureSource is specified, load textures from that model first
+    if (modelConfig.textureSource) {
+        console.log('📦 Loading textures from source model:', modelConfig.textureSource);
+        
+        // Try GLB first if specified (better quality), then FBX
+        const tryLoadTextureSource = (sourcePath, isGLB = false) => {
+            if (isGLB) {
+                if (!THREE.GLTFLoader) {
+                    console.warn('⚠ GLTFLoader not available, trying fallback...');
+                    if (modelConfig.textureSourceFallback) {
+                        tryLoadTextureSource(modelConfig.textureSourceFallback, false);
+                    } else {
+                        loadAnimatedFBXWithTextures(modelConfig, null);
+                    }
+                    return;
+                }
+                
+                const gltfLoader = new THREE.GLTFLoader();
+                gltfLoader.load(
+                    sourcePath,
+                    (gltf) => {
+                        console.log('✅ GLB texture source model loaded, extracting textures...');
+                        const extractedData = extractFBXTextures(gltf.scene);
+                        const textureCount = Object.keys(extractedData.textures).filter(k => extractedData.textures[k] !== null).length;
+                        console.log(`✅ Extracted ${textureCount} texture type(s) from GLB source`);
+                        console.log(`✅ Found ${extractedData.materialDataMap.size} material(s) with complete texture sets`);
+                        loadAnimatedFBXWithTextures(modelConfig, extractedData);
+                    },
+                    undefined,
+                    (error) => {
+                        console.warn('⚠ Could not load GLB texture source:', error);
+                        if (modelConfig.textureSourceFallback) {
+                            console.log('📦 Trying fallback texture source:', modelConfig.textureSourceFallback);
+                            tryLoadTextureSource(modelConfig.textureSourceFallback, false);
+                        } else {
+                            loadAnimatedFBXWithTextures(modelConfig, null);
+                        }
+                    }
+                );
+            } else {
+                fbxLoader.load(
+                    sourcePath,
+                    (textureSourceObject) => {
+                        console.log('✅ FBX texture source model loaded, extracting textures...');
+                        const extractedData = extractFBXTextures(textureSourceObject);
+                        const textureCount = Object.keys(extractedData.textures).filter(k => extractedData.textures[k] !== null).length;
+                        console.log(`✅ Extracted ${textureCount} texture type(s) from FBX source`);
+                        console.log(`✅ Found ${extractedData.materialDataMap.size} material(s) with complete texture sets`);
+                        loadAnimatedFBXWithTextures(modelConfig, extractedData);
+                    },
+                    undefined,
+                    (error) => {
+                        console.warn('⚠ Could not load texture source model, proceeding with animated model only:', error);
+                        loadAnimatedFBXWithTextures(modelConfig, null);
+                    }
+                );
+            }
+        };
+        
+        // Determine if source is GLB or FBX
+        const isGLB = modelConfig.textureSource.toLowerCase().endsWith('.glb') || 
+                     modelConfig.textureSource.toLowerCase().endsWith('.gltf');
+        tryLoadTextureSource(modelConfig.textureSource, isGLB);
+    } else {
+        // No texture source, load normally
+        loadAnimatedFBXWithTextures(modelConfig, null);
+    }
+}
+
+// Load animated FBX model and apply textures
+function loadAnimatedFBXWithTextures(modelConfig, extractedTextures) {
+    const fbxLoader = new THREE.FBXLoader();
+    
     fbxLoader.load(
         modelConfig.path,
         (object) => {
@@ -1069,9 +1314,56 @@ function loadFBXModel(modelConfig) {
                 }
             });
             console.log(`Total Meshes: ${meshCount}`);
+            
+            // Check for animations - FBX loader stores animations in object.animations
+            console.log('=== Checking for Animations ===');
+            console.log('object.animations:', object.animations);
+            console.log('object.animations length:', object.animations ? object.animations.length : 0);
+            
+            if (object.animations && object.animations.length > 0) {
+                console.log(`✅ Found ${object.animations.length} animation(s) in FBX model`);
+                object.animations.forEach((anim, index) => {
+                    console.log(`  Animation ${index}: "${anim.name}" | Duration: ${anim.duration.toFixed(2)}s | Tracks: ${anim.tracks.length}`);
+                });
+            } else {
+                console.warn('⚠ No animations found in object.animations array');
+                if (modelConfig.hasAnimation) {
+                    console.warn('⚠ Model config indicates animations, but none found in FBX file');
+                    console.log('⚠ Model will appear in T-pose (rest pose)');
+                }
+            }
             console.log('=== End Analysis ===');
             
+            // Apply extracted textures if available
+            if (extractedTextures) {
+                console.log('🎨 Applying extracted textures to animated model...');
+                applyExtractedTexturesToModel(object, extractedTextures);
+            }
+            
+            // Setup model first, then animations (animations need the model to be in scene)
             setupModel(object, modelConfig);
+            
+            // Setup animations AFTER model is set up and added to scene
+            if (object.animations && object.animations.length > 0) {
+                // Use requestAnimationFrame to ensure model is fully in scene
+                requestAnimationFrame(() => {
+                    setupFBXAnimations(object, modelConfig);
+                });
+            } else {
+                // Debug: Check if object has any animation-related properties
+                console.log('=== Debugging Animation Detection ===');
+                console.log('object type:', object.constructor.name);
+                console.log('object.children:', object.children.length);
+                console.log('Checking for skeleton/bones...');
+                object.traverse((child) => {
+                    if (child.isSkinnedMesh) {
+                        console.log('Found SkinnedMesh:', child.name);
+                        if (child.skeleton) {
+                            console.log('  - Has skeleton with', child.skeleton.bones.length, 'bones');
+                        }
+                    }
+                });
+            }
         },
         (xhr) => {
             if (xhr.lengthComputable) {
@@ -1088,16 +1380,531 @@ function loadFBXModel(modelConfig) {
     );
 }
 
+// Extract textures from FBX model - COMPREHENSIVE EXTRACTION
+function extractFBXTextures(object) {
+    console.log('🔍 Starting comprehensive texture extraction from source model...');
+    
+    const textures = {
+        baseColor: null,
+        normal: null,
+        roughness: null,
+        metallic: null,
+        emissive: null,
+        ao: null
+    };
+    
+    // Store complete material data for each material name
+    const materialDataMap = new Map(); // materialName -> { material, textures, properties }
+    const textureMap = new Map(); // For quick texture lookup
+    
+    // Traverse the model to find ALL materials and their COMPLETE texture sets
+    object.traverse((child) => {
+        if (child.isMesh && child.material) {
+            const materials = Array.isArray(child.material) ? child.material : [child.material];
+            const meshName = child.name || '';
+            
+            materials.forEach((material) => {
+                if (material) {
+                    const materialName = material.name || 'default';
+                    const key = materialName.toLowerCase().trim();
+                    
+                    // Get or create material data entry
+                    if (!materialDataMap.has(key)) {
+                        materialDataMap.set(key, {
+                            materialName: materialName,
+                            material: material,
+                            meshName: meshName,
+                            textures: {},
+                            properties: {}
+                        });
+                    }
+                    
+                    const matData = materialDataMap.get(key);
+                    
+                    // Extract ALL texture maps from material
+                    const textureTypes = [
+                        { prop: 'map', key: 'baseColor', isColor: true },
+                        { prop: 'normalMap', key: 'normal', isColor: false },
+                        { prop: 'roughnessMap', key: 'roughness', isColor: false },
+                        { prop: 'metalnessMap', key: 'metallic', isColor: false },
+                        { prop: 'emissiveMap', key: 'emissive', isColor: true },
+                        { prop: 'aoMap', key: 'ao', isColor: false },
+                        { prop: 'bumpMap', key: 'bump', isColor: false },
+                        { prop: 'specularMap', key: 'specular', isColor: false },
+                        { prop: 'displacementMap', key: 'displacement', isColor: false }
+                    ];
+                    
+                    textureTypes.forEach(({ prop, key, isColor }) => {
+                        if (material[prop]) {
+                            const texture = material[prop];
+                            
+                            // Store in material data
+                            matData.textures[key] = texture;
+                            
+                            // Store in texture map for quick lookup
+                            textureMap.set(materialName + '_' + prop, texture);
+                            
+                            // Store first occurrence in textures object
+                            if (!textures[key]) {
+                                textures[key] = texture;
+                            }
+                            
+                            console.log(`  ✓ Found ${key} texture in material "${materialName}" (mesh: "${meshName}")`);
+                        }
+                    });
+                    
+                    // Extract material properties
+                    matData.properties = {
+                        color: material.color ? material.color.clone() : new THREE.Color(0xffffff),
+                        metalness: material.metalness !== undefined ? material.metalness : 0.5,
+                        roughness: material.roughness !== undefined ? material.roughness : 0.5,
+                        emissive: material.emissive ? material.emissive.clone() : new THREE.Color(0x000000),
+                        emissiveIntensity: material.emissiveIntensity || 0,
+                        aoMapIntensity: material.aoMapIntensity || 1.0,
+                        normalScale: material.normalScale ? material.normalScale.clone() : new THREE.Vector2(1, 1),
+                        transparent: material.transparent || false,
+                        opacity: material.opacity !== undefined ? material.opacity : 1.0,
+                        side: material.side || THREE.FrontSide,
+                        isMeshStandardMaterial: material.isMeshStandardMaterial || false,
+                        isMeshPhysicalMaterial: material.isMeshPhysicalMaterial || false
+                    };
+                }
+            });
+        }
+    });
+    
+    console.log(`✅ Extracted ${materialDataMap.size} unique material(s) with textures`);
+    materialDataMap.forEach((data, key) => {
+        const textureCount = Object.keys(data.textures).length;
+        console.log(`  - "${data.materialName}": ${textureCount} texture(s)`);
+    });
+    
+    // Store extracted textures globally for view modes
+    currentModelTextures = textures;
+    
+    // Return comprehensive data
+    return { 
+        textures, 
+        textureMap,
+        materialDataMap // Complete material data for intelligent matching
+    };
+}
+
+// Apply extracted textures to animated model - PROFESSIONAL QUALITY APPLICATION
+function applyExtractedTexturesToModel(object, extractedData) {
+    console.log('🎨 Applying extracted textures with maximum quality settings...');
+    
+    const { textures, textureMap, materialDataMap } = extractedData;
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    
+    // Helper to clone and optimize texture with ABSOLUTE MAXIMUM quality
+    const cloneAndOptimizeTexture = (texture, isColorTexture = true) => {
+        if (!texture) return null;
+        
+        // Clone texture - preserve original image data
+        const cloned = texture.clone();
+        
+        // ABSOLUTE MAXIMUM QUALITY SETTINGS
+        cloned.colorSpace = isColorTexture ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace;
+        cloned.format = THREE.RGBAFormat; // Full color support (32-bit)
+        
+        // Maximum quality filtering
+        cloned.generateMipmaps = true; // Generate all mip levels
+        cloned.minFilter = THREE.LinearMipmapLinearFilter; // Trilinear filtering (best quality)
+        cloned.magFilter = THREE.LinearFilter; // Linear filtering when zoomed (no pixelation)
+        cloned.anisotropy = maxAnisotropy; // Maximum anisotropic filtering (16x typically)
+        
+        // Texture wrapping - preserve original
+        cloned.flipY = false; // FBX/GLB typically don't need Y flip
+        cloned.wrapS = THREE.RepeatWrapping;
+        cloned.wrapT = THREE.RepeatWrapping;
+        
+        // Force high quality rendering
+        cloned.premultiplyAlpha = false; // Better color accuracy
+        cloned.unpackAlignment = 1; // Optimize for GPU
+        
+        // Ensure texture is updated and rendered at full quality
+        cloned.needsUpdate = true;
+        
+        // Log texture info for debugging
+        if (cloned.image) {
+            console.log(`    📐 Texture: ${cloned.image.width}x${cloned.image.height}px, Format: ${cloned.format}, Anisotropy: ${cloned.anisotropy}x`);
+        }
+        
+        return cloned;
+    };
+    
+    // Intelligent material matching function
+    const findBestMaterialMatch = (materialName, meshName) => {
+        const searchKey = materialName.toLowerCase().trim();
+        const meshKey = meshName.toLowerCase().trim();
+        
+        // Try exact match first
+        if (materialDataMap.has(searchKey)) {
+            return materialDataMap.get(searchKey);
+        }
+        
+        // Try partial match by material name
+        for (const [key, data] of materialDataMap.entries()) {
+            if (key.includes(searchKey) || searchKey.includes(key)) {
+                return data;
+            }
+        }
+        
+        // Try match by mesh name
+        for (const [key, data] of materialDataMap.entries()) {
+            if (data.meshName && (data.meshName.toLowerCase().includes(meshKey) || meshKey.includes(data.meshName.toLowerCase()))) {
+                return data;
+            }
+        }
+        
+        // Return first material with most textures as fallback
+        let bestMatch = null;
+        let maxTextures = 0;
+        for (const [key, data] of materialDataMap.entries()) {
+            const textureCount = Object.keys(data.textures).length;
+            if (textureCount > maxTextures) {
+                maxTextures = textureCount;
+                bestMatch = data;
+            }
+        }
+        
+        return bestMatch;
+    };
+    
+    // Apply textures to all meshes in the animated model
+    let materialsProcessed = 0;
+    object.traverse((child) => {
+        if (child.isMesh && child.material) {
+            const materials = Array.isArray(child.material) ? child.material : [child.material];
+            const meshName = child.name || '';
+            
+            materials.forEach((material, index) => {
+                if (material) {
+                    const materialName = material.name || 'default';
+                    
+                    // Find best matching material from source
+                    const sourceMatData = findBestMaterialMatch(materialName, meshName);
+                    
+                    if (sourceMatData) {
+                        console.log(`  🎯 Matched "${materialName}" (mesh: "${meshName}") with source material "${sourceMatData.materialName}"`);
+                        
+                        // Upgrade to MeshPhysicalMaterial for BEST quality if possible
+                        let finalMaterial = material;
+                        const shouldUpgrade = !material.isMeshPhysicalMaterial && 
+                                            (sourceMatData.textures.baseColor || sourceMatData.textures.normal);
+                        
+                        if (shouldUpgrade) {
+                            // Create MeshPhysicalMaterial with ABSOLUTE MAXIMUM quality
+                            finalMaterial = new THREE.MeshPhysicalMaterial({
+                                color: sourceMatData.properties.color.clone(),
+                                
+                                // Apply ALL textures with maximum quality
+                                map: sourceMatData.textures.baseColor ? 
+                                    cloneAndOptimizeTexture(sourceMatData.textures.baseColor, true) : null,
+                                normalMap: sourceMatData.textures.normal ? 
+                                    cloneAndOptimizeTexture(sourceMatData.textures.normal, false) : null,
+                                roughnessMap: sourceMatData.textures.roughness ? 
+                                    cloneAndOptimizeTexture(sourceMatData.textures.roughness, false) : null,
+                                metalnessMap: sourceMatData.textures.metallic ? 
+                                    cloneAndOptimizeTexture(sourceMatData.textures.metallic, false) : null,
+                                emissiveMap: sourceMatData.textures.emissive ? 
+                                    cloneAndOptimizeTexture(sourceMatData.textures.emissive, true) : null,
+                                aoMap: sourceMatData.textures.ao ? 
+                                    cloneAndOptimizeTexture(sourceMatData.textures.ao, false) : null,
+                                bumpMap: sourceMatData.textures.bump ? 
+                                    cloneAndOptimizeTexture(sourceMatData.textures.bump, false) : null,
+                                specularMap: sourceMatData.textures.specular ? 
+                                    cloneAndOptimizeTexture(sourceMatData.textures.specular, false) : null,
+                                displacementMap: sourceMatData.textures.displacement ? 
+                                    cloneAndOptimizeTexture(sourceMatData.textures.displacement, false) : null,
+                                
+                                // Copy properties from source with enhancements
+                                metalness: sourceMatData.properties.metalness,
+                                roughness: sourceMatData.properties.roughness,
+                                emissive: sourceMatData.properties.emissive.clone(),
+                                emissiveIntensity: (sourceMatData.properties.emissiveIntensity || 1.2) * 1.1, // Slightly enhance
+                                aoMapIntensity: (sourceMatData.properties.aoMapIntensity || 1.2) * 1.1, // Slightly enhance
+                                normalScale: new THREE.Vector2(
+                                    sourceMatData.properties.normalScale.x * 1.3, // Enhanced normal detail
+                                    sourceMatData.properties.normalScale.y * 1.3
+                                ),
+                                transparent: sourceMatData.properties.transparent,
+                                opacity: sourceMatData.properties.opacity,
+                                side: sourceMatData.properties.side,
+                                
+                                // MAXIMUM QUALITY PBR settings
+                                clearcoat: 0.15, // Enhanced clearcoat for better reflections
+                                clearcoatRoughness: 0.05, // Very smooth clearcoat
+                                clearcoatNormalMap: sourceMatData.textures.normal ? 
+                                    cloneAndOptimizeTexture(sourceMatData.textures.normal, false) : null, // Use normal for clearcoat
+                                envMapIntensity: 2.0, // Strong reflections for detail
+                                transmission: 0, // No transmission unless needed
+                                thickness: 0,
+                                ior: 1.5, // Realistic IOR
+                                
+                                // Quality settings
+                                flatShading: false, // Smooth shading
+                                vertexColors: false,
+                                
+                                // Additional quality enhancements
+                                sheen: 0.0, // Can add sheen for fabric materials
+                                sheenRoughness: 0.0,
+                                sheenColor: new THREE.Color(0x000000)
+                            });
+                            
+                            // Replace material
+                            if (Array.isArray(child.material)) {
+                                child.material[index] = finalMaterial;
+                            } else {
+                                child.material = finalMaterial;
+                            }
+                        } else {
+                            // Enhance existing material
+                            // Apply all textures
+                            if (sourceMatData.textures.baseColor) {
+                                finalMaterial.map = cloneAndOptimizeTexture(sourceMatData.textures.baseColor, true);
+                            }
+                            if (sourceMatData.textures.normal) {
+                                finalMaterial.normalMap = cloneAndOptimizeTexture(sourceMatData.textures.normal, false);
+                                finalMaterial.normalScale = sourceMatData.properties.normalScale.clone();
+                            }
+                            if (sourceMatData.textures.roughness) {
+                                finalMaterial.roughnessMap = cloneAndOptimizeTexture(sourceMatData.textures.roughness, false);
+                            }
+                            if (sourceMatData.textures.metallic) {
+                                finalMaterial.metalnessMap = cloneAndOptimizeTexture(sourceMatData.textures.metallic, false);
+                            }
+                            if (sourceMatData.textures.emissive) {
+                                finalMaterial.emissiveMap = cloneAndOptimizeTexture(sourceMatData.textures.emissive, true);
+                                finalMaterial.emissive = sourceMatData.properties.emissive.clone();
+                                finalMaterial.emissiveIntensity = sourceMatData.properties.emissiveIntensity || 1.2;
+                            }
+                            if (sourceMatData.textures.ao) {
+                                finalMaterial.aoMap = cloneAndOptimizeTexture(sourceMatData.textures.ao, false);
+                                finalMaterial.aoMapIntensity = sourceMatData.properties.aoMapIntensity || 1.2;
+                            }
+                            if (sourceMatData.textures.bump) {
+                                finalMaterial.bumpMap = cloneAndOptimizeTexture(sourceMatData.textures.bump, false);
+                            }
+                            
+                            // Copy properties
+                            finalMaterial.color = sourceMatData.properties.color.clone();
+                            finalMaterial.metalness = sourceMatData.properties.metalness;
+                            finalMaterial.roughness = sourceMatData.properties.roughness;
+                            finalMaterial.transparent = sourceMatData.properties.transparent;
+                            finalMaterial.opacity = sourceMatData.properties.opacity;
+                        }
+                        
+                        // Add environment map for reflections with MAXIMUM quality
+                        if (scene.environment) {
+                            finalMaterial.envMap = scene.environment;
+                            finalMaterial.envMapIntensity = finalMaterial.isMeshPhysicalMaterial ? 2.0 : 1.5;
+                            
+                            // Ensure environment map is high quality
+                            if (scene.environment.isPMREMGenerator) {
+                                // PMREM is already high quality
+                            } else if (scene.environment.mapping !== undefined) {
+                                finalMaterial.envMap.mapping = THREE.EquirectangularReflectionMapping;
+                            }
+                        }
+                        
+                        // Additional quality enhancements
+                        if (finalMaterial.normalMap) {
+                            // Enhance normal map intensity for more detail
+                            if (finalMaterial.normalScale.x < 1.5) {
+                                finalMaterial.normalScale.multiplyScalar(1.3);
+                            }
+                        }
+                        
+                        // Enhance roughness contrast for better detail visibility
+                        if (finalMaterial.roughnessMap) {
+                            // Roughness map will show more detail
+                        }
+                        
+                        // Ensure maximum color accuracy
+                        finalMaterial.toneMapped = true; // Proper tone mapping
+                        
+                        // Shadow settings
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                        
+                        finalMaterial.needsUpdate = true;
+                        
+                        materialsProcessed++;
+                        
+                        const appliedTextures = Object.keys(sourceMatData.textures).filter(k => sourceMatData.textures[k]);
+                        console.log(`    ✓ Applied ${appliedTextures.length} texture(s): ${appliedTextures.join(', ')}`);
+                    } else {
+                        console.warn(`  ⚠ No match found for material "${materialName}" (mesh: "${meshName}")`);
+                    }
+                }
+            });
+        }
+    });
+    
+    console.log(`✅ Applied textures to ${materialsProcessed} material(s) with MAXIMUM quality settings`);
+}
+
+// Setup FBX animations
+function setupFBXAnimations(object, modelConfig) {
+    console.log('=== Setting up FBX Animations ===');
+    
+    // Verify object has animations
+    if (!object.animations || object.animations.length === 0) {
+        console.error('❌ No animations found in object.animations');
+        return;
+    }
+    
+    // Clean up previous animations
+    if (animationMixer) {
+        console.log('Cleaning up previous animation mixer...');
+        animationActions.forEach(action => {
+            if (action) {
+                action.stop();
+                action.reset();
+            }
+        });
+        animationActions = [];
+        animationMixer = null;
+    }
+    
+    // Create animation mixer - must use the root object
+    console.log('Creating AnimationMixer for object:', object);
+    animationMixer = new THREE.AnimationMixer(object);
+    
+    // Create actions for all animations
+    console.log(`Creating actions for ${object.animations.length} animation(s)...`);
+    object.animations.forEach((clip, index) => {
+        console.log(`Processing animation ${index}: "${clip.name}"`);
+        console.log(`  - Duration: ${clip.duration.toFixed(2)}s`);
+        console.log(`  - Tracks: ${clip.tracks.length}`);
+        
+        const action = animationMixer.clipAction(clip);
+        if (!action) {
+            console.error(`❌ Failed to create action for clip: "${clip.name}"`);
+            return;
+        }
+        
+        // Configure action
+        action.setLoop(THREE.LoopRepeat); // Loop the animation
+        action.timeScale = 1.0; // Default speed
+        action.clampWhenFinished = false; // Don't clamp at end
+        
+        // Reset and play
+        action.reset();
+        action.play();
+        
+        // Verify action is playing
+        console.log(`  - Action created: ${action ? 'Yes' : 'No'}`);
+        console.log(`  - Action enabled: ${action.enabled}`);
+        console.log(`  - Action paused: ${action.paused}`);
+        console.log(`  - Action time: ${action.time.toFixed(2)}`);
+        
+        animationActions.push(action);
+        console.log(`✅ Animation "${clip.name}" is now playing`);
+    });
+    
+    // Reset and start clock
+    clock.start();
+    clock.elapsedTime = 0;
+    if (typeof performance !== 'undefined') {
+        clock.oldTime = performance.now() / 1000;
+    } else {
+        clock.oldTime = Date.now() / 1000;
+    }
+    
+    // Show animation controls in UI
+    updateAnimationControls();
+    
+    // Set initial speed slider value
+    const animationSpeedSlider = document.getElementById('animationSpeed');
+    if (animationSpeedSlider) {
+        animationSpeedSlider.value = '1.0';
+    }
+    const animationSpeedValue = document.getElementById('animationSpeedValue');
+    if (animationSpeedValue) {
+        animationSpeedValue.textContent = '1.0';
+    }
+    
+    console.log(`✅ Animation mixer setup complete. ${animationActions.length} animation(s) playing.`);
+    console.log('Animation mixer:', animationMixer);
+    console.log('Clock:', clock);
+}
+
+// Update animation controls visibility
+function updateAnimationControls() {
+    const animationSection = document.getElementById('animation-section');
+    if (animationSection) {
+        if (animationMixer && animationActions.length > 0) {
+            animationSection.style.display = 'block';
+            // Update play checkbox state
+            const animationPlayCheckbox = document.getElementById('animationPlay');
+            if (animationPlayCheckbox) {
+                animationPlayCheckbox.checked = true;
+            }
+        } else {
+            animationSection.style.display = 'none';
+        }
+    }
+}
+
+// Toggle animation play/pause
+function toggleAnimation(play) {
+    if (!animationMixer || animationActions.length === 0) return;
+    
+    animationActions.forEach(action => {
+        if (action) {
+            if (play) {
+                action.paused = false;
+                if (!action.isRunning()) {
+                    action.play();
+                }
+            } else {
+                action.paused = true;
+            }
+        }
+    });
+    
+    console.log(play ? '▶ Animation playing' : '⏸ Animation paused');
+}
+
+// Set animation speed
+function setAnimationSpeed(speed) {
+    if (!animationMixer || animationActions.length === 0) return;
+    
+    animationActions.forEach(action => {
+        if (action) {
+            action.timeScale = speed;
+        }
+    });
+    
+    console.log(`⚡ Animation speed set to: ${speed.toFixed(1)}x`);
+}
+
 // Setup loaded model
 function setupModel(object, modelConfig) {
     try {
         console.log('Setting up model:', modelConfig.name);
         
-        // Ensure the object has meshes
+        // Clean up previous animations if switching models
+        if (animationMixer && model !== object) {
+            animationActions.forEach(action => {
+                if (action) action.stop();
+            });
+            animationActions = [];
+            animationMixer = null;
+            updateAnimationControls(); // Hide animation controls
+        }
+        
+        // Ensure the object has meshes and make ALL meshes visible (including surrounding environment)
         let hasMeshes = false;
         object.traverse((child) => {
             if (child.isMesh) {
                 hasMeshes = true;
+                // Ensure all meshes are visible (including 3D surrounding/web environment)
+                child.visible = true;
+                child.frustumCulled = false; // Disable frustum culling to ensure surrounding is always visible
             }
         });
         
@@ -1111,15 +1918,68 @@ function setupModel(object, modelConfig) {
         const size = box.getSize(new THREE.Vector3());
         
         const maxDim = Math.max(size.x, size.y, size.z);
+        const minDim = Math.min(size.x, size.y, size.z);
+        
+        console.log('📐 Model dimensions:', {
+            size: { x: size.x.toFixed(2), y: size.y.toFixed(2), z: size.z.toFixed(2) },
+            maxDim: maxDim.toFixed(2),
+            minDim: minDim.toFixed(2),
+            center: { x: center.x.toFixed(2), y: center.y.toFixed(2), z: center.z.toFixed(2) }
+        });
+        
         if (maxDim === 0) {
             throw new Error('Model has zero dimensions');
         }
         
-        // Scale to fit in view - larger scale for better visibility
-        const scale = 35 / maxDim; // Optimized for better model size
+        // Improved scaling logic - MUCH MORE AGGRESSIVE scaling for visibility
+        let scale;
+        const baseScale = 400; // SIGNIFICANTLY increased base scale for much better visibility
         
+        if (maxDim > 1000) {
+            // Very large model - use proportional scale factor
+            scale = baseScale / maxDim;
+            console.log('📏 Large model detected, using scale:', scale.toFixed(4));
+        } else if (maxDim < 0.1) {
+            // Very small model - use MUCH larger scale factor
+            scale = baseScale * 5 / maxDim; // 5x scale for tiny models
+            console.log('📏 Very small model detected, using scale:', scale.toFixed(4));
+        } else if (maxDim < 1) {
+            // Small model - use enhanced scale
+            scale = baseScale * 3 / maxDim; // 3x scale for small models
+            console.log('📏 Small model detected, using scale:', scale.toFixed(4));
+        } else {
+            // Normal sized model - optimized scale
+            scale = baseScale / maxDim;
+            console.log('📏 Normal model, using scale:', scale.toFixed(4));
+        }
+        
+        // Ensure scale is reasonable (not too extreme)
+        if (scale > 1000) {
+            console.warn('⚠ Scale too large, capping at 1000');
+            scale = 1000;
+        } else if (scale < 0.001) {
+            console.warn('⚠ Scale too small, setting minimum to 0.001');
+            scale = 0.001;
+        }
+        
+        // Apply scaling
         object.scale.multiplyScalar(scale);
+        
+        // Center the model at origin by subtracting the scaled center
         object.position.sub(center.multiplyScalar(scale));
+        
+        // Ensure model is exactly at origin (0, 0, 0) for proper rotation
+        object.position.set(0, 0, 0);
+        
+        // Recalculate box after scaling for accurate camera positioning
+        const scaledBox = new THREE.Box3().setFromObject(object);
+        const scaledSize = scaledBox.getSize(new THREE.Vector3());
+        const scaledMaxDim = Math.max(scaledSize.x, scaledSize.y, scaledSize.z);
+        
+        console.log('📐 Scaled model dimensions:', {
+            maxDim: scaledMaxDim.toFixed(2),
+            scale: scale.toFixed(4)
+        });
         
         // Apply materials/textures
         // GLB/GLTF models have embedded materials, so we preserve them
@@ -1138,9 +1998,38 @@ function setupModel(object, modelConfig) {
         if (modelConfig.type === 'glb' || modelConfig.type === 'gltf') {
             // GLB/GLTF models come with materials, just optimize them
             optimizeGLTFMaterials(object);
+        } else if (modelConfig.type === 'fbx') {
+            // For FBX: Check if it has embedded textures (like mgr_raiden_full_textures.fbx)
+            if (hasEmbeddedMaterials) {
+                console.log('✅ FBX model has embedded textures - optimizing them for best quality');
+                // Optimize embedded FBX materials (similar to GLTF optimization)
+                optimizeFBXMaterials(object);
+            } else if (modelConfig.textures) {
+                // FBX with external textures
+                let hasTexturedMaterials = false;
+                object.traverse((child) => {
+                    if (child.isMesh && child.material) {
+                        const material = Array.isArray(child.material) ? child.material[0] : child.material;
+                        if (material && material.map) {
+                            hasTexturedMaterials = true;
+                        }
+                    }
+                });
+                
+                if (hasTexturedMaterials) {
+                    // Preserve existing material structure and enhance with external textures
+                    enhanceMaterialsPreservingStructure(object, modelConfig.textures);
+                } else {
+                    // No embedded materials, apply textures (but still preserve mesh structure)
+                    applyMaterialsPreservingStructure(object, modelConfig.textures);
+                }
+            } else {
+                // FBX without textures - apply default materials
+                console.log('⚠ FBX model has no textures - applying default materials');
+                applyDefaultMaterials(object);
+            }
         } else if (modelConfig.textures) {
-            // For FBX: Always try to preserve existing material structure first
-            // Check if materials have textures already mapped (preserve UV mapping)
+            // For other formats (OBJ, etc.) with external textures
             let hasTexturedMaterials = false;
             object.traverse((child) => {
                 if (child.isMesh && child.material) {
@@ -1153,7 +2042,6 @@ function setupModel(object, modelConfig) {
             
             if (hasTexturedMaterials || hasEmbeddedMaterials) {
                 // Preserve existing material structure and enhance with external textures
-                // This maintains proper UV mapping per mesh
                 enhanceMaterialsPreservingStructure(object, modelConfig.textures);
             } else {
                 // No embedded materials, apply textures (but still preserve mesh structure)
@@ -1164,19 +2052,75 @@ function setupModel(object, modelConfig) {
             applyDefaultMaterials(object);
         }
         
-        // Add to scene
+        // Add to scene first
         scene.add(object);
         model = object;
         
-        // Store model info
-        modelBox = box;
+        // Force update matrix world to ensure bounding box is accurate
+        object.updateMatrixWorld(true);
+        
+        // Recalculate bounding box one more time after adding to scene
+        const finalBox = new THREE.Box3().setFromObject(object);
+        const finalSize = finalBox.getSize(new THREE.Vector3());
+        const finalMaxDim = Math.max(finalSize.x, finalSize.y, finalSize.z);
+        
+        // Get the center of the scaled model (should be at origin after centering)
+        const modelCenter = finalBox.getCenter(new THREE.Vector3());
+        
+        // Calculate optimal camera distance - MUCH CLOSER for better visibility
+        // Use 1.2x the model size for a much closer, better view
+        const optimalDistance = Math.max(finalMaxDim * 1.2, 15); // Much closer minimum distance
+        
+        // Position camera at a good angle to see the model
+        // Use a standard 3/4 view angle
+        const angle = Math.PI / 4; // 45 degrees
+        const newCameraX = optimalDistance * Math.cos(angle);
+        const newCameraY = optimalDistance * 0.6; // Slightly elevated
+        const newCameraZ = optimalDistance * Math.sin(angle);
+        
+        // Set camera position
+        camera.position.set(newCameraX, newCameraY, newCameraZ);
+        
+        // CRITICAL: Set controls target to model center (not origin if model is offset)
+        controls.target.copy(modelCenter);
+        controls.update();
+        
+        // Update controls min/max distance based on final size
+        controls.minDistance = Math.max(finalMaxDim * 0.01, 0.01); // Allow EXTREMELY close zoom (can zoom in very deep)
+        controls.maxDistance = Math.max(finalMaxDim * 10, 500); // Reasonable max distance
+        
+        // Ensure auto-rotate works properly - rotate around model center
+        if (controls.autoRotate !== undefined) {
+            controls.autoRotate = autoRotate;
+            controls.autoRotateSpeed = 0.5 * rotationSpeed; // Slow, smooth rotation
+            // CRITICAL: Make sure target stays at model center for proper rotation
+            controls.target.copy(modelCenter);
+            controls.update();
+        }
+        
+        if (Math.abs(finalMaxDim - scaledMaxDim) > 0.1) {
+            console.log('📐 Recalculated box after scene addition:', {
+                originalScaled: scaledMaxDim.toFixed(2),
+                final: finalMaxDim.toFixed(2),
+                difference: (finalMaxDim - scaledMaxDim).toFixed(2),
+                newDistance: optimalDistance.toFixed(2)
+            });
+        }
+        
+        // Store model info (use final box for accurate info)
+        modelBox = finalBox;
         modelScale = scale;
         
-        // Adjust camera position for optimal viewing
-        const distance = maxDim * scale * 2.5;
-        camera.position.set(distance * 0.8, distance * 0.4, distance * 0.8);
-        controls.target.set(0, 0, 0);
-        controls.update();
+        // Camera position is already set above using final box calculation
+        
+        console.log('📷 Camera positioned at:', {
+            x: newCameraX.toFixed(2),
+            y: newCameraY.toFixed(2),
+            z: newCameraZ.toFixed(2),
+            distance: optimalDistance.toFixed(2),
+            minDistance: controls.minDistance.toFixed(2),
+            maxDistance: controls.maxDistance.toFixed(2)
+        });
         
         // Set initial view mode (Default View)
         updateViewMode('normal');
@@ -1731,7 +2675,236 @@ function applyMaterials(object, texturePath) {
 
 // Optimize GLTF/GLB materials for best quality
 function optimizeGLTFMaterials(object) {
-    console.log('Optimizing GLTF/GLB materials for best quality');
+    console.log('🎨 Optimizing GLTF/GLB materials for ABSOLUTE MAXIMUM texture detail and quality');
+    
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    console.log(`📐 Maximum anisotropy available: ${maxAnisotropy}x`);
+    
+    object.traverse((child) => {
+        if (child.isMesh && child.material) {
+            const materials = Array.isArray(child.material) ? child.material : [child.material];
+            
+            materials.forEach((material) => {
+                if (material) {
+                    // Store original material BEFORE any enhancements (for Default View)
+                    if (!originalMaterialsBeforeEnhancement.has(child)) {
+                        originalMaterialsBeforeEnhancement.set(child, material.clone());
+                    }
+                    
+                    // ABSOLUTE MAXIMUM QUALITY texture optimization
+                    const textureMaps = [
+                        { prop: 'map', colorSpace: THREE.SRGBColorSpace, isColor: true },
+                        { prop: 'normalMap', colorSpace: THREE.LinearSRGBColorSpace, isColor: false },
+                        { prop: 'roughnessMap', colorSpace: THREE.LinearSRGBColorSpace, isColor: false },
+                        { prop: 'metalnessMap', colorSpace: THREE.LinearSRGBColorSpace, isColor: false },
+                        { prop: 'emissiveMap', colorSpace: THREE.SRGBColorSpace, isColor: true },
+                        { prop: 'aoMap', colorSpace: THREE.LinearSRGBColorSpace, isColor: false },
+                        { prop: 'bumpMap', colorSpace: THREE.LinearSRGBColorSpace, isColor: false },
+                        { prop: 'displacementMap', colorSpace: THREE.LinearSRGBColorSpace, isColor: false },
+                        { prop: 'alphaMap', colorSpace: THREE.LinearSRGBColorSpace, isColor: false }
+                    ];
+                    
+                    textureMaps.forEach(({ prop, colorSpace, isColor }) => {
+                        if (material[prop]) {
+                            const texture = material[prop];
+                            
+                            // ABSOLUTE MAXIMUM QUALITY SETTINGS
+                            texture.colorSpace = colorSpace;
+                            
+                            // CRITICAL: Ensure full resolution - no downscaling
+                            texture.generateMipmaps = true; // Generate all mip levels for quality
+                            texture.minFilter = THREE.LinearMipmapLinearFilter; // Trilinear filtering (best quality)
+                            texture.magFilter = THREE.LinearFilter; // Linear filtering when zoomed (no pixelation)
+                            
+                            // Maximum anisotropic filtering for sharp detail at all angles
+                            texture.anisotropy = maxAnisotropy; // Use maximum available (typically 16x)
+                            
+                            // Proper texture format for maximum quality
+                            if (!texture.format) {
+                                texture.format = isColor ? THREE.RGBAFormat : THREE.RGBAFormat; // Full 32-bit color
+                            }
+                            
+                            // Ensure texture is not compressed or downscaled
+                            texture.flipY = false; // GLB/GLTF typically don't need Y flip
+                            texture.premultiplyAlpha = false; // Better color accuracy
+                            texture.unpackAlignment = 1; // Optimize for GPU
+                            
+                            // Force texture update to apply all settings
+                            texture.needsUpdate = true;
+                            
+                            // Log texture details for debugging
+                            if (texture.image) {
+                                console.log(`    📐 ${prop}: ${texture.image.width}x${texture.image.height}px, Anisotropy: ${texture.anisotropy}x, Format: ${texture.format}`);
+                            }
+                        }
+                    });
+                    
+                    // Also optimize transmission map if present (for glass-like materials)
+                    if (material.transmissionMap) {
+                        const texture = material.transmissionMap;
+                        texture.colorSpace = THREE.LinearSRGBColorSpace;
+                        texture.generateMipmaps = true;
+                        texture.minFilter = THREE.LinearMipmapLinearFilter;
+                        texture.magFilter = THREE.LinearFilter;
+                        texture.anisotropy = maxAnisotropy;
+                        texture.flipY = false;
+                        texture.needsUpdate = true;
+                    }
+                    
+                    // ENHANCED normal map for maximum detail visibility
+                    if (material.normalMap) {
+                        // Increase normal map intensity significantly for more visible detail
+                        material.normalScale = material.normalScale || new THREE.Vector2(1.5, 1.5); // Stronger normal detail
+                    }
+                    
+                    // Detect glass-like/robe materials (check for transmission map or material name)
+                    const hasTransmission = material.transmissionMap !== undefined || 
+                                          (material.transmission !== undefined && material.transmission > 0);
+                    const isRobeMaterial = hasTransmission || 
+                                         (child.name && (child.name.toLowerCase().includes('robe') || 
+                                                        child.name.toLowerCase().includes('fabric') ||
+                                                        child.name.toLowerCase().includes('cloth'))) ||
+                                         (material.name && material.name.toLowerCase().includes('robe'));
+                    
+                    // ABSOLUTE MAXIMUM QUALITY material optimization
+                    if (material.isMeshStandardMaterial || material.isMeshPhysicalMaterial) {
+                        // UPGRADE to PhysicalMaterial for maximum quality features (clearcoat, transmission, etc.)
+                        if (material.isMeshStandardMaterial) {
+                            try {
+                                const physicalMaterial = new THREE.MeshPhysicalMaterial({
+                                    color: material.color || new THREE.Color(0xffffff),
+                                    map: material.map || null,
+                                    normalMap: material.normalMap || null,
+                                    normalScale: material.normalScale || new THREE.Vector2(1.5, 1.5), // Enhanced normal detail
+                                    roughnessMap: material.roughnessMap || null,
+                                    metalnessMap: material.metalnessMap || null,
+                                    emissiveMap: material.emissiveMap || null,
+                                    emissive: material.emissive || new THREE.Color(0x000000),
+                                    emissiveIntensity: material.emissiveIntensity || 0.0,
+                                    aoMap: material.aoMap || null,
+                                    aoMapIntensity: material.aoMapIntensity || 1.5, // Enhanced AO for depth
+                                    bumpMap: material.bumpMap || null,
+                                    displacementMap: material.displacementMap || null,
+                                    alphaMap: material.alphaMap || null,
+                                    
+                                    // Advanced PhysicalMaterial features for maximum quality
+                                    clearcoat: 0.3, // Add clearcoat for extra shine and detail
+                                    clearcoatRoughness: 0.1,
+                                    clearcoatNormalMap: null,
+                                    
+                                    // Transmission for glass-like materials
+                                    transmission: material.transmission !== undefined ? material.transmission : 0.0,
+                                    transmissionMap: material.transmissionMap || null,
+                                    thickness: material.thickness !== undefined ? material.thickness : 0.5,
+                                    ior: material.ior !== undefined ? material.ior : 1.5,
+                                    
+                                    // PBR properties
+                                    metalness: material.metalness !== undefined ? material.metalness : 0.5,
+                                    roughness: material.roughness !== undefined ? material.roughness : 0.5,
+                                    
+                                    // Transparency
+                                    transparent: material.transparent !== undefined ? material.transparent : false,
+                                    opacity: material.opacity !== undefined ? material.opacity : 1.0,
+                                    
+                                    // Rendering
+                                    side: THREE.FrontSide,
+                                    flatShading: false,
+                                    vertexColors: material.vertexColors || false
+                                });
+                                
+                                // Add environment map for reflections
+                                if (scene.environment) {
+                                    physicalMaterial.envMap = scene.environment;
+                                    physicalMaterial.envMapIntensity = 1.5; // Strong reflections for detail
+                                }
+                                
+                                // Replace material
+                                if (Array.isArray(child.material)) {
+                                    child.material = physicalMaterial;
+                                } else {
+                                    child.material = physicalMaterial;
+                                }
+                                material = physicalMaterial;
+                                console.log(`    ✨ Upgraded to MeshPhysicalMaterial for maximum quality`);
+                            } catch (e) {
+                                console.warn(`    ⚠ Could not upgrade to PhysicalMaterial: ${e.message}`);
+                            }
+                        }
+                        
+                        // For glass-like robe materials: enhance transmission and transparency
+                        if (isRobeMaterial) {
+                            if (material.isMeshPhysicalMaterial) {
+                                material.transmission = material.transmission !== undefined ? Math.max(material.transmission, 0.9) : 0.9;
+                                material.thickness = 0.8;
+                                material.ior = 1.5;
+                                material.transparent = true;
+                                material.opacity = material.opacity !== undefined ? material.opacity : 0.85;
+                                material.roughness = 0.1;
+                                material.metalness = 0.1;
+                                material.clearcoat = 0.5; // Extra shine for glass
+                                material.clearcoatRoughness = 0.05;
+                            } else {
+                                material.transparent = true;
+                                material.opacity = material.opacity !== undefined ? material.opacity : 0.85;
+                                material.roughness = 0.1;
+                                material.metalness = 0.1;
+                            }
+                        }
+                        
+                        // Add environment map for reflections (if available)
+                        if (scene.environment) {
+                            material.envMap = scene.environment;
+                            material.envMapIntensity = isRobeMaterial ? 2.5 : 1.5; // Stronger reflections for detail
+                        }
+                        
+                        // ENHANCED emissive for better visibility and detail
+                        if (material.emissiveMap) {
+                            material.emissive = material.emissive || new THREE.Color(0xffffff);
+                            material.emissiveIntensity = material.emissiveIntensity || 1.5; // Brighter emissive
+                        }
+                        
+                        // ENHANCED AO for maximum depth and detail
+                        if (material.aoMap) {
+                            material.aoMapIntensity = material.aoMapIntensity || 1.5; // Stronger AO for depth
+                        }
+                        
+                        // ENHANCED normal map intensity for maximum visible detail
+                        if (material.normalMap) {
+                            material.normalScale = material.normalScale || new THREE.Vector2(1.5, 1.5); // Stronger normal detail
+                        }
+                        
+                        // ENHANCED displacement for 3D detail
+                        if (material.displacementMap) {
+                            material.displacementScale = material.displacementScale || 1.0;
+                            material.displacementBias = material.displacementBias || 0.0;
+                        }
+                        
+                        // Better color rendering
+                        material.color = material.color || new THREE.Color(0xffffff);
+                        
+                        // Ensure proper side rendering
+                        material.side = THREE.FrontSide;
+                        
+                        // Disable flat shading for smooth surfaces
+                        material.flatShading = false;
+                    }
+                    
+                    // Update material
+                    material.needsUpdate = true;
+                }
+                
+                child.castShadow = true;
+                child.receiveShadow = true;
+            });
+        }
+    });
+    
+    console.log('GLTF/GLB materials optimized for maximum quality');
+}
+
+// Optimize FBX materials for best quality (similar to GLTF optimization)
+function optimizeFBXMaterials(object) {
+    console.log('Optimizing FBX materials for best quality');
     
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
     
@@ -1753,7 +2926,9 @@ function optimizeGLTFMaterials(object) {
                         { prop: 'roughnessMap', colorSpace: THREE.LinearSRGBColorSpace },
                         { prop: 'metalnessMap', colorSpace: THREE.LinearSRGBColorSpace },
                         { prop: 'emissiveMap', colorSpace: THREE.SRGBColorSpace },
-                        { prop: 'aoMap', colorSpace: THREE.LinearSRGBColorSpace }
+                        { prop: 'aoMap', colorSpace: THREE.LinearSRGBColorSpace },
+                        { prop: 'bumpMap', colorSpace: THREE.LinearSRGBColorSpace },
+                        { prop: 'specularMap', colorSpace: THREE.LinearSRGBColorSpace }
                     ];
                     
                     textureMaps.forEach(({ prop, colorSpace }) => {
@@ -1764,87 +2939,28 @@ function optimizeGLTFMaterials(object) {
                             texture.minFilter = THREE.LinearMipmapLinearFilter;
                             texture.magFilter = THREE.LinearFilter;
                             texture.anisotropy = maxAnisotropy;
-                            texture.flipY = false;
+                            texture.flipY = false; // FBX typically doesn't need Y flip
+                            texture.wrapS = THREE.RepeatWrapping;
+                            texture.wrapT = THREE.RepeatWrapping;
+                            texture.needsUpdate = true;
                         }
                     });
-                    
-                    // Also optimize transmission map if present (for glass-like materials)
-                    if (material.transmissionMap) {
-                        const texture = material.transmissionMap;
-                        texture.colorSpace = THREE.LinearSRGBColorSpace;
-                        texture.generateMipmaps = true;
-                        texture.minFilter = THREE.LinearMipmapLinearFilter;
-                        texture.magFilter = THREE.LinearFilter;
-                        texture.anisotropy = maxAnisotropy;
-                        texture.flipY = false;
-                    }
                     
                     // Ensure proper material properties for PBR
                     if (material.normalMap && !material.normalScale) {
                         material.normalScale = new THREE.Vector2(1, 1);
                     }
                     
-                    // Detect glass-like/robe materials (check for transmission map or material name)
-                    const hasTransmission = material.transmissionMap !== undefined || 
-                                          (material.transmission !== undefined && material.transmission > 0);
-                    const isRobeMaterial = hasTransmission || 
-                                         (child.name && (child.name.toLowerCase().includes('robe') || 
-                                                        child.name.toLowerCase().includes('fabric') ||
-                                                        child.name.toLowerCase().includes('cloth'))) ||
-                                         (material.name && material.name.toLowerCase().includes('robe'));
-                    
                     // Optimize material properties for best visual quality
                     if (material.isMeshStandardMaterial || material.isMeshPhysicalMaterial) {
                         // Ensure proper PBR values
-                        if (material.metalness === undefined) material.metalness = isRobeMaterial ? 0.1 : 0.5;
-                        if (material.roughness === undefined) material.roughness = isRobeMaterial ? 0.1 : 0.5;
-                        
-                        // For glass-like robe materials: enhance transmission and transparency
-                        if (isRobeMaterial) {
-                            // Upgrade to PhysicalMaterial for transmission support if available
-                            if (material.isMeshStandardMaterial && hasTransmission) {
-                                const physicalMaterial = new THREE.MeshPhysicalMaterial({
-                                    color: material.color,
-                                    map: material.map,
-                                    normalMap: material.normalMap,
-                                    normalScale: material.normalScale,
-                                    roughnessMap: material.roughnessMap,
-                                    metalnessMap: material.metalnessMap,
-                                    emissiveMap: material.emissiveMap,
-                                    emissive: material.emissive,
-                                    emissiveIntensity: material.emissiveIntensity,
-                                    aoMap: material.aoMap,
-                                    aoMapIntensity: material.aoMapIntensity,
-                                    transmission: material.transmission !== undefined ? material.transmission : 0.9,
-                                    transmissionMap: material.transmissionMap,
-                                    thickness: 0.5,
-                                    roughness: 0.1,
-                                    metalness: 0.1,
-                                    transparent: true,
-                                    opacity: 0.85,
-                                    side: THREE.FrontSide
-                                });
-                                
-                                // Replace material
-                                if (Array.isArray(child.material)) {
-                                    child.material = physicalMaterial;
-                                } else {
-                                    child.material = physicalMaterial;
-                                }
-                                material = physicalMaterial;
-                            } else {
-                                // Standard material with glass-like properties
-                                material.transparent = true;
-                                material.opacity = material.opacity !== undefined ? material.opacity : 0.85;
-                                material.roughness = 0.1;
-                                material.metalness = 0.1;
-                            }
-                        }
+                        if (material.metalness === undefined) material.metalness = 0.5;
+                        if (material.roughness === undefined) material.roughness = 0.5;
                         
                         // Add environment map for reflections (if available)
                         if (scene.environment) {
                             material.envMap = scene.environment;
-                            material.envMapIntensity = isRobeMaterial ? 2.0 : 1.0; // Stronger reflections for glass
+                            material.envMapIntensity = 1.0;
                         }
                         
                         // Enhance emissive if present
@@ -1868,25 +2984,47 @@ function optimizeGLTFMaterials(object) {
                         
                         // Ensure proper side rendering
                         material.side = THREE.FrontSide;
-                    }
-                    
-                    // Upgrade to PhysicalMaterial if possible for better quality
-                    if (material.isMeshStandardMaterial && !material.isMeshPhysicalMaterial) {
-                        // Keep as StandardMaterial but enhance properties
-                        material.flatShading = false;
+                    } else if (material.isMeshPhongMaterial || material.isMeshLambertMaterial) {
+                        // Upgrade Phong/Lambert to StandardMaterial for better quality
+                        const standardMaterial = new THREE.MeshStandardMaterial({
+                            color: material.color,
+                            map: material.map,
+                            normalMap: material.normalMap,
+                            normalScale: material.normalScale,
+                            roughnessMap: material.roughnessMap,
+                            metalnessMap: material.metalnessMap,
+                            emissiveMap: material.emissiveMap,
+                            emissive: material.emissive,
+                            emissiveIntensity: material.emissiveIntensity,
+                            aoMap: material.aoMap,
+                            aoMapIntensity: material.aoMapIntensity,
+                            specularMap: material.specularMap,
+                            bumpMap: material.bumpMap,
+                            metalness: 0.5,
+                            roughness: 0.5,
+                            side: THREE.FrontSide
+                        });
+                        
+                        // Replace material
+                        if (Array.isArray(child.material)) {
+                            child.material = standardMaterial;
+                        } else {
+                            child.material = standardMaterial;
+                        }
+                        material = standardMaterial;
                     }
                     
                     // Update material
                     material.needsUpdate = true;
                 }
-                
-                child.castShadow = true;
-                child.receiveShadow = true;
             });
+            
+            child.castShadow = true;
+            child.receiveShadow = true;
         }
     });
     
-    console.log('GLTF/GLB materials optimized for maximum quality');
+    console.log('FBX materials optimized for maximum quality');
 }
 
 // Enhance existing materials preserving structure (for FBX with embedded materials)
@@ -2482,10 +3620,36 @@ function updateViewMode(mode) {
                     // Remove default view lights when switching to texture01
                     removeDefaultViewLights();
                     
-                    // Texture Set 01: Enhanced view with current improvements + subtle brightness
+                    // Texture Set 01: MAXIMUM QUALITY enhanced view
                     if (origMat && (origMat.isMeshStandardMaterial || origMat.isMeshPhysicalMaterial)) {
                         // Clone original material (preserves GLB textures with enhancements)
                         newMaterial = origMat.clone();
+                        
+                        // MAXIMUM QUALITY: Upgrade to MeshPhysicalMaterial if not already
+                        if (!newMaterial.isMeshPhysicalMaterial) {
+                            try {
+                                const physicalMat = new THREE.MeshPhysicalMaterial({
+                                    color: newMaterial.color || new THREE.Color(0xffffff),
+                                    map: newMaterial.map || null,
+                                    normalMap: newMaterial.normalMap || null,
+                                    normalScale: newMaterial.normalScale || new THREE.Vector2(1, 1),
+                                    roughnessMap: newMaterial.roughnessMap || null,
+                                    metalnessMap: newMaterial.metalnessMap || null,
+                                    emissiveMap: newMaterial.emissiveMap || null,
+                                    emissive: newMaterial.emissive || new THREE.Color(0x000000),
+                                    emissiveIntensity: newMaterial.emissiveIntensity || 0.0,
+                                    aoMap: newMaterial.aoMap || null,
+                                    aoMapIntensity: newMaterial.aoMapIntensity || 1.0,
+                                    clearcoat: 0.3,
+                                    clearcoatRoughness: 0.1,
+                                    envMap: scene.environment || null,
+                                    envMapIntensity: 1.5
+                                });
+                                newMaterial = physicalMat;
+                            } catch (e) {
+                                console.warn('Could not upgrade to PhysicalMaterial, using StandardMaterial');
+                            }
+                        }
                         
                         // Detect glass-like/transparent materials (robe, glass, etc.)
                         const meshName = child.name ? child.name.toLowerCase() : '';
@@ -2508,21 +3672,21 @@ function updateViewMode(mode) {
                                           hasRobeNormal || hasRobeTexture;
                         
                         if (isGlassLike) {
-                            // Texture Set 01: Subtle glass enhancement (preserves original look with slight improvements)
+                            // Texture Set 01: Enhanced glass with maximum quality
                             newMaterial.transparent = true;
                             newMaterial.opacity = newMaterial.opacity !== undefined ? newMaterial.opacity : 0.9;
                             
-                            // Moderate roughness for subtle glass effect
+                            // Low roughness for high reflectivity
                             if (newMaterial.roughnessMap) {
-                                newMaterial.roughness = Math.max((newMaterial.roughness || 0.5) * 0.4, 0.15);
+                                newMaterial.roughness = Math.max((newMaterial.roughness || 0.5) * 0.3, 0.1);
                             } else {
-                                newMaterial.roughness = 0.15; // Moderate roughness
+                                newMaterial.roughness = 0.1; // Low roughness for glass
                             }
                             
-                            // Moderate environment map intensity
+                            // High environment map intensity for strong reflections
                             if (scene.environment) {
                                 newMaterial.envMap = scene.environment;
-                                newMaterial.envMapIntensity = 1.5; // Moderate reflections
+                                newMaterial.envMapIntensity = 2.5; // Strong reflections
                             }
                             
                             // Slight metalness
@@ -2530,42 +3694,57 @@ function updateViewMode(mode) {
                                 newMaterial.metalness = 0.1;
                             }
                             
-                            // Keep original color - subtle enhancement only
+                            // Add clearcoat for extra shine
+                            if (newMaterial.isMeshPhysicalMaterial) {
+                                newMaterial.clearcoat = 0.5;
+                                newMaterial.clearcoatRoughness = 0.05;
+                            }
                         } else {
-                            // For non-glass materials: apply standard enhancements
-                            // Lighten the base color slightly (subtle brightness boost)
+                            // For non-glass materials: MAXIMUM QUALITY enhancements
+                            // Lighten the base color for better visibility
                             if (newMaterial.color) {
                                 const hsl = { h: 0, s: 0, l: 0 };
                                 newMaterial.color.getHSL(hsl);
-                                hsl.l = Math.min(hsl.l * 1.15, 1.0); // 15% lighter
+                                hsl.l = Math.min(hsl.l * 1.25, 1.0); // 25% lighter
                                 newMaterial.color.setHSL(hsl.h, hsl.s, hsl.l);
                             }
                             
-                            // Add subtle emissive boost for brightness (if no emissive map)
+                            // Add emissive boost for brightness
                             if (!newMaterial.emissiveMap) {
-                                newMaterial.emissive = new THREE.Color(0x111111); // Very subtle white emissive
-                                newMaterial.emissiveIntensity = 0.15; // Subtle glow
+                                newMaterial.emissive = new THREE.Color(0x222222); // Subtle white emissive
+                                newMaterial.emissiveIntensity = 0.25; // Enhanced glow
                             }
                             
-                            // Enhance with environment map
+                            // Maximum environment map intensity
                             if (scene.environment) {
                                 newMaterial.envMap = scene.environment;
-                                newMaterial.envMapIntensity = 1.2;
+                                newMaterial.envMapIntensity = 2.0; // Strong reflections
                             }
                             
-                            // Enhance normal map intensity
+                            // Enhanced normal map intensity for more detail
                             if (newMaterial.normalMap) {
-                                newMaterial.normalScale = new THREE.Vector2(1.2, 1.2);
+                                newMaterial.normalScale = new THREE.Vector2(1.5, 1.5); // Stronger normal detail
                             }
                             
-                            // Enhance emissive intensity (if emissive map exists)
+                            // Enhanced emissive intensity (if emissive map exists)
                             if (newMaterial.emissiveMap) {
-                                newMaterial.emissiveIntensity = (newMaterial.emissiveIntensity || 1.0) * 1.2;
+                                newMaterial.emissiveIntensity = (newMaterial.emissiveIntensity || 1.0) * 1.5;
                             }
                             
-                            // Enhance AO intensity
+                            // Enhanced AO intensity for more depth
                             if (newMaterial.aoMap) {
-                                newMaterial.aoMapIntensity = 1.2;
+                                newMaterial.aoMapIntensity = 1.5;
+                            }
+                            
+                            // Add clearcoat for extra shine
+                            if (newMaterial.isMeshPhysicalMaterial) {
+                                newMaterial.clearcoat = 0.4;
+                                newMaterial.clearcoatRoughness = 0.1;
+                            }
+                            
+                            // Lower roughness for shinier appearance
+                            if (newMaterial.roughnessMap) {
+                                newMaterial.roughness = Math.max((newMaterial.roughness || 0.5) * 0.7, 0.1);
                             }
                         }
                         
@@ -2604,10 +3783,36 @@ function updateViewMode(mode) {
                     // Remove default view lights when switching to texture02
                     removeDefaultViewLights();
                     
-                    // Texture Set 02: Even MORE enhanced view (maximum quality) + subtle brightness
+                    // Texture Set 02: ABSOLUTE MAXIMUM QUALITY enhanced view
                     if (origMat && (origMat.isMeshStandardMaterial || origMat.isMeshPhysicalMaterial)) {
                         // Clone original material
                         newMaterial = origMat.clone();
+                        
+                        // ABSOLUTE MAXIMUM QUALITY: Always upgrade to MeshPhysicalMaterial
+                        if (!newMaterial.isMeshPhysicalMaterial) {
+                            try {
+                                const physicalMat = new THREE.MeshPhysicalMaterial({
+                                    color: newMaterial.color || new THREE.Color(0xffffff),
+                                    map: newMaterial.map || null,
+                                    normalMap: newMaterial.normalMap || null,
+                                    normalScale: newMaterial.normalScale || new THREE.Vector2(1, 1),
+                                    roughnessMap: newMaterial.roughnessMap || null,
+                                    metalnessMap: newMaterial.metalnessMap || null,
+                                    emissiveMap: newMaterial.emissiveMap || null,
+                                    emissive: newMaterial.emissive || new THREE.Color(0x000000),
+                                    emissiveIntensity: newMaterial.emissiveIntensity || 0.0,
+                                    aoMap: newMaterial.aoMap || null,
+                                    aoMapIntensity: newMaterial.aoMapIntensity || 1.0,
+                                    clearcoat: 0.5,
+                                    clearcoatRoughness: 0.05,
+                                    envMap: scene.environment || null,
+                                    envMapIntensity: 2.5
+                                });
+                                newMaterial = physicalMat;
+                            } catch (e) {
+                                console.warn('Could not upgrade to PhysicalMaterial, using StandardMaterial');
+                            }
+                        }
                         
                         // Detect glass-like/transparent materials (robe, glass, etc.)
                         const meshName = child.name ? child.name.toLowerCase() : '';
@@ -2630,15 +3835,14 @@ function updateViewMode(mode) {
                                           hasRobeNormal || hasRobeTexture;
                         
                         if (isGlassLike) {
-                            // For glass-like materials in Texture Set 02: Upgrade to PhysicalMaterial with transmission
-                            // This creates a much more prominent glass effect
+                            // For glass-like materials in Texture Set 02: MAXIMUM glass effect
                             try {
                                 // Upgrade to MeshPhysicalMaterial for transmission support
                                 const physicalMaterial = new THREE.MeshPhysicalMaterial({
                                     color: newMaterial.color || new THREE.Color(0xffffff),
                                     map: newMaterial.map || null,
                                     normalMap: newMaterial.normalMap || null,
-                                    normalScale: newMaterial.normalScale || new THREE.Vector2(1.2, 1.2),
+                                    normalScale: newMaterial.normalScale || new THREE.Vector2(1.5, 1.5),
                                     roughnessMap: newMaterial.roughnessMap || null,
                                     metalnessMap: newMaterial.metalnessMap || null,
                                     emissiveMap: newMaterial.emissiveMap || null,
@@ -2647,20 +3851,24 @@ function updateViewMode(mode) {
                                     aoMap: newMaterial.aoMap || null,
                                     aoMapIntensity: newMaterial.aoMapIntensity || 1.0,
                                     
-                                    // Glass/transmission properties - MAXIMUM glass effect
-                                    transmission: 0.95, // Very high transmission for glass-like appearance
+                                    // Glass/transmission properties - ABSOLUTE MAXIMUM glass effect
+                                    transmission: 0.98, // Maximum transmission for glass-like appearance
                                     transmissionMap: newMaterial.transmissionMap || null,
-                                    thickness: 0.8, // Thickness for realistic glass
+                                    thickness: 1.0, // Thickness for realistic glass
                                     thicknessMap: null,
                                     ior: 1.5, // Index of refraction for glass
                                     
                                     // Very low roughness for maximum reflectivity
-                                    roughness: 0.05,
+                                    roughness: 0.03,
                                     metalness: 0.1,
+                                    
+                                    // Maximum clearcoat for extra shine
+                                    clearcoat: 0.8,
+                                    clearcoatRoughness: 0.02,
                                     
                                     // Transparency
                                     transparent: true,
-                                    opacity: 0.7, // More transparent for glass effect
+                                    opacity: 0.75, // More transparent for glass effect
                                     
                                     side: THREE.FrontSide,
                                     flatShading: false
@@ -2669,68 +3877,76 @@ function updateViewMode(mode) {
                                 // Maximum environment map intensity for strongest reflections
                                 if (scene.environment) {
                                     physicalMaterial.envMap = scene.environment;
-                                    physicalMaterial.envMapIntensity = 3.0; // Very strong reflections
+                                    physicalMaterial.envMapIntensity = 4.0; // Maximum reflections
                                 }
                                 
                                 newMaterial = physicalMaterial;
-                                console.log('✓ Upgraded glass-like material to PhysicalMaterial with transmission');
+                                console.log('✓ Upgraded glass-like material to PhysicalMaterial with maximum transmission');
                             } catch (e) {
                                 // Fallback if PhysicalMaterial not available
                                 console.warn('PhysicalMaterial not available, using enhanced StandardMaterial');
                                 newMaterial.transparent = true;
-                                newMaterial.opacity = 0.7;
-                                newMaterial.roughness = 0.05;
+                                newMaterial.opacity = 0.75;
+                                newMaterial.roughness = 0.03;
                                 newMaterial.metalness = 0.1;
                                 if (scene.environment) {
                                     newMaterial.envMap = scene.environment;
-                                    newMaterial.envMapIntensity = 3.0;
+                                    newMaterial.envMapIntensity = 4.0;
                                 }
                             }
                         } else {
-                            // For non-glass materials: apply maximum enhancements
-                            // Lighten the base color slightly (subtle brightness boost)
+                            // For non-glass materials: ABSOLUTE MAXIMUM enhancements
+                            // Lighten the base color for maximum visibility
                             if (newMaterial.color) {
                                 const hsl = { h: 0, s: 0, l: 0 };
                                 newMaterial.color.getHSL(hsl);
-                                hsl.l = Math.min(hsl.l * 1.15, 1.0); // 15% lighter
+                                hsl.l = Math.min(hsl.l * 1.3, 1.0); // 30% lighter
                                 newMaterial.color.setHSL(hsl.h, hsl.s, hsl.l);
                             }
                             
-                            // Add subtle emissive boost for brightness (if no emissive map)
+                            // Add strong emissive boost for brightness
                             if (!newMaterial.emissiveMap) {
-                                newMaterial.emissive = new THREE.Color(0x111111); // Very subtle white emissive
-                                newMaterial.emissiveIntensity = 0.15; // Subtle glow
+                                newMaterial.emissive = new THREE.Color(0x333333); // Stronger white emissive
+                                newMaterial.emissiveIntensity = 0.35; // Stronger glow
                             }
                             
-                            // Maximum environment map intensity for stronger reflections
+                            // Maximum environment map intensity for strongest reflections
                             if (scene.environment) {
                                 newMaterial.envMap = scene.environment;
-                                newMaterial.envMapIntensity = 1.5; // Higher than texture01
+                                newMaterial.envMapIntensity = 3.0; // Maximum reflections
                             }
                             
-                            // Stronger normal map for more detail
+                            // Maximum normal map intensity for maximum detail
                             if (newMaterial.normalMap) {
-                                newMaterial.normalScale = new THREE.Vector2(1.5, 1.5); // Higher than texture01
+                                newMaterial.normalScale = new THREE.Vector2(2.0, 2.0); // Maximum normal detail
                             }
                             
-                            // Brighter emissive (if emissive map exists)
+                            // Maximum emissive intensity (if emissive map exists)
                             if (newMaterial.emissiveMap) {
-                                newMaterial.emissiveIntensity = (newMaterial.emissiveIntensity || 1.0) * 1.5; // Higher than texture01
+                                newMaterial.emissiveIntensity = (newMaterial.emissiveIntensity || 1.0) * 2.0; // Maximum brightness
                             }
                             
-                            // Stronger AO for more depth
+                            // Maximum AO intensity for maximum depth
                             if (newMaterial.aoMap) {
-                                newMaterial.aoMapIntensity = 1.5; // Higher than texture01
+                                newMaterial.aoMapIntensity = 2.0; // Maximum depth
+                            }
+                            
+                            // Maximum clearcoat for extra shine
+                            if (newMaterial.isMeshPhysicalMaterial) {
+                                newMaterial.clearcoat = 0.8;
+                                newMaterial.clearcoatRoughness = 0.02;
                             }
                             
                             // Enhanced metalness for shinier surfaces
                             if (newMaterial.metalnessMap) {
-                                newMaterial.metalness = Math.min((newMaterial.metalness || 0.5) * 1.2, 1.0);
+                                newMaterial.metalness = Math.min((newMaterial.metalness || 0.5) * 1.3, 1.0);
                             }
                             
-                            // Lower roughness for shinier appearance
+                            // Minimum roughness for maximum shininess
                             if (newMaterial.roughnessMap) {
-                                newMaterial.roughness = Math.max((newMaterial.roughness || 0.5) * 0.8, 0.1);
+                                newMaterial.roughness = Math.max((newMaterial.roughness || 0.5) * 0.6, 0.05);
+                            } else {
+                                newMaterial.roughness = 0.1; // Very low roughness
                             }
                         }
                         
@@ -2843,12 +4059,38 @@ function updateViewMode(mode) {
                     
                 case 'normal':
                 default:
-                    // Default View: Original material with significantly lightened brightness + additional lighting
+                    // Default View: MAXIMUM QUALITY with significantly lightened brightness + additional lighting
                     const originalBeforeEnhancement = originalMaterialsBeforeEnhancement.get(child);
                     if (originalBeforeEnhancement) {
                         // Use the material as it was before any enhancements
                         const origBefore = Array.isArray(originalBeforeEnhancement) ? originalBeforeEnhancement[0] : originalBeforeEnhancement;
                         newMaterial = origBefore.clone();
+                        
+                        // MAXIMUM QUALITY: Upgrade to PhysicalMaterial if possible
+                        if (!newMaterial.isMeshPhysicalMaterial && (newMaterial.isMeshStandardMaterial || newMaterial.isMeshPhysicalMaterial)) {
+                            try {
+                                const physicalMat = new THREE.MeshPhysicalMaterial({
+                                    color: newMaterial.color || new THREE.Color(0xffffff),
+                                    map: newMaterial.map || null,
+                                    normalMap: newMaterial.normalMap || null,
+                                    normalScale: newMaterial.normalScale || new THREE.Vector2(1, 1),
+                                    roughnessMap: newMaterial.roughnessMap || null,
+                                    metalnessMap: newMaterial.metalnessMap || null,
+                                    emissiveMap: newMaterial.emissiveMap || null,
+                                    emissive: newMaterial.emissive || new THREE.Color(0x000000),
+                                    emissiveIntensity: newMaterial.emissiveIntensity || 0.0,
+                                    aoMap: newMaterial.aoMap || null,
+                                    aoMapIntensity: newMaterial.aoMapIntensity || 1.0,
+                                    clearcoat: 0.2,
+                                    clearcoatRoughness: 0.15,
+                                    envMap: scene.environment || null,
+                                    envMapIntensity: 1.0
+                                });
+                                newMaterial = physicalMat;
+                            } catch (e) {
+                                // Keep original material if upgrade fails
+                            }
+                        }
                         
                         // Significantly lighten the material while keeping textures
                         if (newMaterial.isMeshStandardMaterial || newMaterial.isMeshPhysicalMaterial) {
@@ -2862,23 +4104,61 @@ function updateViewMode(mode) {
                             
                             // Increase emissive for better visibility (if present)
                             if (newMaterial.emissiveMap) {
-                                newMaterial.emissiveIntensity = (newMaterial.emissiveIntensity || 0) + 0.4;
+                                newMaterial.emissiveIntensity = (newMaterial.emissiveIntensity || 0) + 0.5;
                             } else {
                                 // Add subtle emissive even without map for brightness
-                                newMaterial.emissive = new THREE.Color(0x222222);
-                                newMaterial.emissiveIntensity = 0.3;
+                                newMaterial.emissive = new THREE.Color(0x333333);
+                                newMaterial.emissiveIntensity = 0.4;
                             }
                             
-                            // Keep all original textures intact
-                            // No environment map (keep it clean)
-                            // Keep original normal scale
+                            // Enhance normal map for more detail
+                            if (newMaterial.normalMap) {
+                                newMaterial.normalScale = new THREE.Vector2(1.3, 1.3);
+                            }
+                            
+                            // Enhance AO for more depth
+                            if (newMaterial.aoMap) {
+                                newMaterial.aoMapIntensity = 1.3;
+                            }
+                            
+                            // Subtle environment map for reflections
+                            if (scene.environment) {
+                                newMaterial.envMap = scene.environment;
+                                newMaterial.envMapIntensity = 1.0;
+                            }
                         }
                         
                         newMaterial.needsUpdate = true;
                         child.material = Array.isArray(material) ? newMaterial : newMaterial;
                     } else if (origMat) {
-                        // Fallback: use original material with significant lightening
+                        // Fallback: use original material with maximum quality enhancements
                         newMaterial = origMat.clone();
+                        
+                        // MAXIMUM QUALITY: Upgrade to PhysicalMaterial if possible
+                        if (!newMaterial.isMeshPhysicalMaterial && (newMaterial.isMeshStandardMaterial || newMaterial.isMeshPhysicalMaterial)) {
+                            try {
+                                const physicalMat = new THREE.MeshPhysicalMaterial({
+                                    color: newMaterial.color || new THREE.Color(0xffffff),
+                                    map: newMaterial.map || null,
+                                    normalMap: newMaterial.normalMap || null,
+                                    normalScale: newMaterial.normalScale || new THREE.Vector2(1, 1),
+                                    roughnessMap: newMaterial.roughnessMap || null,
+                                    metalnessMap: newMaterial.metalnessMap || null,
+                                    emissiveMap: newMaterial.emissiveMap || null,
+                                    emissive: newMaterial.emissive || new THREE.Color(0x000000),
+                                    emissiveIntensity: newMaterial.emissiveIntensity || 0.0,
+                                    aoMap: newMaterial.aoMap || null,
+                                    aoMapIntensity: newMaterial.aoMapIntensity || 1.0,
+                                    clearcoat: 0.2,
+                                    clearcoatRoughness: 0.15,
+                                    envMap: scene.environment || null,
+                                    envMapIntensity: 1.0
+                                });
+                                newMaterial = physicalMat;
+                            } catch (e) {
+                                // Keep original material if upgrade fails
+                            }
+                        }
                         
                         // Significantly lighten the material
                         if (newMaterial.isMeshStandardMaterial || newMaterial.isMeshPhysicalMaterial) {
@@ -2890,22 +4170,28 @@ function updateViewMode(mode) {
                                 newMaterial.color.setHSL(hsl.h, hsl.s, hsl.l);
                             }
                             
-                            // Remove environment map for cleaner look
-                            if (newMaterial.envMap) {
-                                newMaterial.envMapIntensity = 0;
+                            // Subtle environment map for reflections
+                            if (scene.environment) {
+                                newMaterial.envMap = scene.environment;
+                                newMaterial.envMapIntensity = 1.0;
                             }
                             
-                            // Keep original normal scale
-                            if (newMaterial.normalMap && newMaterial.normalScale) {
-                                // Keep as is (1, 1)
+                            // Enhance normal map for more detail
+                            if (newMaterial.normalMap) {
+                                newMaterial.normalScale = new THREE.Vector2(1.3, 1.3);
+                            }
+                            
+                            // Enhance AO for more depth
+                            if (newMaterial.aoMap) {
+                                newMaterial.aoMapIntensity = 1.3;
                             }
                             
                             // Add emissive for brightness
                             if (newMaterial.emissiveMap) {
-                                newMaterial.emissiveIntensity = (newMaterial.emissiveIntensity || 0) + 0.4;
+                                newMaterial.emissiveIntensity = (newMaterial.emissiveIntensity || 0) + 0.5;
                             } else {
-                                newMaterial.emissive = new THREE.Color(0x222222);
-                                newMaterial.emissiveIntensity = 0.3;
+                                newMaterial.emissive = new THREE.Color(0x333333);
+                                newMaterial.emissiveIntensity = 0.4;
                             }
                         }
                         
@@ -3038,7 +4324,16 @@ function setupUIControls() {
     const autoRotateCheckbox = document.getElementById('autoRotate');
     autoRotateCheckbox.addEventListener('change', (e) => {
         autoRotate = e.target.checked;
-        controls.autoRotate = autoRotate;
+        if (controls) {
+            controls.autoRotate = autoRotate;
+            controls.autoRotateSpeed = 0.5 * rotationSpeed; // Ensure speed is set correctly
+            // CRITICAL: Ensure target is at model center for proper rotation
+            if (model && modelBox) {
+                const modelCenter = modelBox.getCenter(new THREE.Vector3());
+                controls.target.copy(modelCenter);
+                controls.update();
+            }
+        }
     });
 
     const viewModeRadios = document.querySelectorAll('input[name="viewMode"]');
@@ -3055,21 +4350,63 @@ function setupUIControls() {
     rotationSpeedSlider.addEventListener('input', (e) => {
         rotationSpeed = parseFloat(e.target.value);
         speedValue.textContent = rotationSpeed.toFixed(1);
-        controls.autoRotateSpeed = 2.0 * rotationSpeed;
+        controls.autoRotateSpeed = 0.5 * rotationSpeed; // Reduced for slower, smoother rotation
     });
+    
+    // Animation controls
+    const animationPlayCheckbox = document.getElementById('animationPlay');
+    if (animationPlayCheckbox) {
+        animationPlayCheckbox.addEventListener('change', (e) => {
+            toggleAnimation(e.target.checked);
+        });
+    }
+    
+    const animationSpeedSlider = document.getElementById('animationSpeed');
+    const animationSpeedValue = document.getElementById('animationSpeedValue');
+    if (animationSpeedSlider && animationSpeedValue) {
+        animationSpeedSlider.addEventListener('input', (e) => {
+            const speed = parseFloat(e.target.value);
+            setAnimationSpeed(speed);
+            animationSpeedValue.textContent = speed.toFixed(1);
+        });
+    }
 
+    // Zoom In/Out buttons
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    if (zoomInBtn) {
+        zoomInBtn.addEventListener('click', () => {
+            zoomByAmount(-3); // Negative to zoom in (move closer)
+        });
+    }
+    
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
+    if (zoomOutBtn) {
+        zoomOutBtn.addEventListener('click', () => {
+            zoomByAmount(3); // Positive to zoom out (move further)
+        });
+    }
+    
     const resetButton = document.getElementById('resetView');
     resetButton.addEventListener('click', () => {
         if (model && modelBox) {
             const size = modelBox.getSize(new THREE.Vector3());
             const maxDim = Math.max(size.x, size.y, size.z);
-            const distance = maxDim * modelScale * 3;
+            const modelCenter = modelBox.getCenter(new THREE.Vector3());
+            
+            // Use closer distance for reset (1.2x model size)
+            const distance = Math.max(maxDim * 1.2, 15);
+            
+            // Position camera at 3/4 view angle
+            const angle = Math.PI / 4; // 45 degrees
+            const endX = distance * Math.cos(angle);
+            const endY = distance * 0.5;
+            const endZ = distance * Math.sin(angle);
             
             isAnimating = true;
             const startPos = camera.position.clone();
-            const endPos = new THREE.Vector3(distance * 0.7, distance * 0.5, distance * 0.7);
+            const endPos = new THREE.Vector3(endX, endY, endZ);
             const startTarget = controls.target.clone();
-            const endTarget = new THREE.Vector3(0, 0, 0);
+            const endTarget = modelCenter.clone(); // Reset to model center, not origin
             
             const duration = 1000;
             const startTime = Date.now();
@@ -3095,6 +4432,61 @@ function setupUIControls() {
     });
 }
 
+// Zoom by a specific amount (3 standard points) - REDESIGNED for better control
+function zoomByAmount(amount) {
+    if (!controls || !camera) return;
+    
+    // Calculate current distance from camera to target
+    const currentDistance = camera.position.distanceTo(controls.target);
+    
+    // Use percentage-based zoom for consistent feel at all distances
+    // MUCH MORE POWERFUL zoom: 15% of current distance per click (allows very deep zoom in)
+    const zoomPercentage = 0.15; // 15% per click (much more powerful for deep zoom)
+    const zoomAmount = currentDistance * zoomPercentage;
+    
+    // Calculate new distance (amount is positive for zoom out, negative for zoom in)
+    const newDistance = amount > 0 
+        ? currentDistance + zoomAmount  // Zoom out (increase distance)
+        : currentDistance - zoomAmount; // Zoom in (decrease distance)
+    
+    // Clamp to min/max distance limits
+    const clampedDistance = Math.max(controls.minDistance, Math.min(controls.maxDistance, newDistance));
+    
+    // If already at limit, don't do anything
+    if (Math.abs(clampedDistance - currentDistance) < 0.01) {
+        console.log('Zoom limit reached');
+        return;
+    }
+    
+    // Calculate direction from camera to target
+    const direction = new THREE.Vector3().subVectors(controls.target, camera.position).normalize();
+    
+    // Smoothly animate to new position
+    const startPos = camera.position.clone();
+    const endPos = controls.target.clone().addScaledVector(direction, -clampedDistance);
+    const startTime = performance.now();
+    const duration = 200; // 200ms smooth animation
+    
+    function animateZoom() {
+        const elapsed = performance.now() - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        
+        // Easing function for smooth zoom
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+        
+        camera.position.lerpVectors(startPos, endPos, easeOut);
+        controls.update();
+        
+        if (progress < 1) {
+            requestAnimationFrame(animateZoom);
+        }
+    }
+    
+    animateZoom();
+    
+    console.log(`🔍 Zoomed ${amount > 0 ? 'out' : 'in'} by ${(zoomAmount).toFixed(2)} units (${(zoomPercentage * 100).toFixed(1)}%). Distance: ${currentDistance.toFixed(2)} → ${clampedDistance.toFixed(2)}`);
+}
+
 // Handle window resize
 function onWindowResize() {
     const container = document.getElementById('canvas-container');
@@ -3109,6 +4501,18 @@ function onWindowResize() {
 // Animation loop
 function animate() {
     requestAnimationFrame(animate);
+    
+    // Update animation mixer if it exists
+    if (animationMixer) {
+        const delta = clock.getDelta();
+        // Sanity check for delta (should be small, typically 0.016-0.033 for 30-60fps)
+        if (delta > 0 && delta < 1) {
+            animationMixer.update(delta);
+        } else if (delta > 0) {
+            // If delta is too large, cap it to prevent animation jumps
+            animationMixer.update(Math.min(delta, 0.1));
+        }
+    }
     
     if (controls) {
         controls.update();
